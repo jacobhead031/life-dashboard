@@ -434,6 +434,40 @@ export type DateMedia = {
   created_at: string;
 };
 
+// ── Coffee (/coffee): my coffee shops; hours shape and helpers in lib/coffee.ts ──
+export type CoffeeShop = {
+  id: string;
+  user_id: string;
+  name: string;
+  neighbourhood: string | null;
+  address: string | null;
+  maps_url: string | null;
+  hours: Record<string, [string, string]>; // ISO weekday "1".."7" -> [open, close]; missing = closed
+  visited_on: string | null; // null = want to go
+  rating: number | null; // 1-10 overall
+  study_score: number | null; // 1-10; null = not a study spot
+  wifi: boolean | null;
+  outlets: boolean | null;
+  noise: "quiet" | "medium" | "loud" | null;
+  seating: "few" | "some" | "lots" | null;
+  go_to_order: string | null;
+  price: DateCost | null;
+  review: string | null;
+  why: string | null; // the agent's reason for recommending it
+  source: "manual" | "agent";
+  position: number;
+  created_at: string;
+};
+
+export type CoffeeMedia = {
+  id: string;
+  shop_id: string;
+  user_id: string;
+  path: string; // goal-photos bucket: <user_id>/<shop_id>/<ts>-<filename>
+  kind: "image" | "video";
+  created_at: string;
+};
+
 // ── Career (/career) ──────────────────────────────────────────
 export type CareerTodo = { id: string; user_id: string; week: string; text: string; done: boolean; position: number; created_at: string };
 

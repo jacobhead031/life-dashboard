@@ -9,7 +9,8 @@ import lifeSeed from "@/lib/life-goals.json";
 import dateSeed from "@/lib/date-ideas.json";
 import careerSeed from "@/lib/career-seed.json";
 import { APP_STATUSES, CONTACT_STAGES } from "@/lib/career";
-import type { LifeGoal, LifeStep, TriSessionStatus } from "@/lib/types";
+import type { CoffeeShop, LifeGoal, LifeStep, TriSessionStatus } from "@/lib/types";
+import { cleanHours } from "@/lib/coffee";
 import { deleteEvent, moveEvent } from "@/lib/intervals";
 
 // ── Helpers ───────────────────────────────────────────────────
@@ -1373,6 +1374,89 @@ export async function deleteDateMedia(id: string) {
     await ok(supabase.from("date_media").delete().eq("id", id));
   }
   revalidatePath("/dates");
+}
+
+// ── Coffee ────────────────────────────────────────────────────
+// Mine only. Photos share the goal-photos bucket: <user_id>/<shop_id>/<ts>-<filename>.
+
+export type CoffeeEdit = Partial<Pick<CoffeeShop,
+  "name" | "neighbourhood" | "address" | "maps_url" | "hours" | "visited_on" | "rating" | "study_score" | "wifi" | "outlets"
+  | "noise" | "seating" | "go_to_order" | "price" | "review">>;
+
+function score10(v: number | null, label: string) {
+  if (v !== null && (!Number.isInteger(v) || v < 1 || v > 10)) throw new Error(`${label} must be 1-10`);
+  return v;
+}
+
+function oneOf<T extends string>(v: T | null, allowed: string[], label: string) {
+  if (v !== null && !allowed.includes(v)) throw new Error(`${label} is not valid`);
+  return v;
+}
+
+const yesNo = (v: boolean | null) => (v === null ? null : !!v);
+
+function coffeeFields(f: CoffeeEdit) {
+  const row: Record<string, unknown> = {};
+  if (f.name !== undefined) row.name = str(f.name, "Name", 200);
+  if (f.neighbourhood !== undefined) row.neighbourhood = cap(f.neighbourhood, "Neighbourhood", 60)?.trim() || null;
+  if (f.address !== undefined) row.address = cap(f.address, "Address", 300)?.trim() || null;
+  if (f.maps_url !== undefined) row.maps_url = f.maps_url && /^https?:\/\/\S{1,900}$/.test(f.maps_url.trim()) ? f.maps_url.trim() : null;
+  if (f.hours !== undefined) row.hours = cleanHours(f.hours);
+  if (f.visited_on !== undefined) row.visited_on = f.visited_on ? fmt(f.visited_on, DATE, "Visited date") : null;
+  if (f.rating !== undefined) row.rating = score10(f.rating, "Rating");
+  if (f.study_score !== undefined) row.study_score = score10(f.study_score, "Study score");
+  if (f.wifi !== undefined) row.wifi = yesNo(f.wifi);
+  if (f.outlets !== undefined) row.outlets = yesNo(f.outlets);
+  if (f.noise !== undefined) row.noise = oneOf(f.noise, ["quiet", "medium", "loud"], "Noise");
+  if (f.seating !== undefined) row.seating = oneOf(f.seating, ["few", "some", "lots"], "Seating");
+  if (f.go_to_order !== undefined) row.go_to_order = cap(f.go_to_order, "Go-to order", 300)?.trim() || null;
+  if (f.price !== undefined) row.price = oneOf(f.price, DATE_COSTS, "Price");
+  if (f.review !== undefined) row.review = cap(f.review, "Review", 20_000)?.trim() || null;
+  return row;
+}
+
+// New shops land on top of "want to go".
+export async function addCoffeeShop(f: CoffeeEdit) {
+  const { supabase, user } = await authed();
+  const top = await ok(supabase.from("coffee_shop").select("position").order("position").limit(1).maybeSingle());
+  await ok(supabase.from("coffee_shop").insert({ ...coffeeFields(f), name: str(f.name ?? "", "Name", 200), user_id: user.id, position: (top?.position ?? 1) - 1 }));
+  revalidatePath("/coffee");
+}
+
+export async function saveCoffeeShop(id: string, f: CoffeeEdit) {
+  const { supabase } = await authed();
+  await ok(supabase.from("coffee_shop").update(coffeeFields(f)).eq("id", id));
+  revalidatePath("/coffee");
+}
+
+export async function deleteCoffeeShop(id: string) {
+  const { supabase } = await authed();
+  const shop = await ok(supabase.from("coffee_shop").select("coffee_media(path)").eq("id", id).maybeSingle());
+  if (!shop) return;
+  // Storage doesn't cascade: files first, so a failure leaves the shop visible and retryable.
+  const paths = (shop.coffee_media ?? []).map((m) => m.path);
+  if (paths.length) await ok(supabase.storage.from("goal-photos").remove(paths));
+  await ok(supabase.from("coffee_shop").delete().eq("id", id));
+  revalidatePath("/coffee");
+}
+
+// The browser uploads to the goal-photos bucket, then records each file here.
+export async function recordCoffeeMedia(shopId: string, path: string, kind: string) {
+  const { supabase, user } = await authed();
+  if (typeof path !== "string" || !path.startsWith(`${user.id}/${shopId}/`) || path.split("/").includes("..") || path.length > 1000) throw new Error("Invalid file path");
+  if (kind !== "image" && kind !== "video") throw new Error("Only photos and videos can go in an album");
+  await ok(supabase.from("coffee_media").insert({ shop_id: shopId, user_id: user.id, path, kind }));
+  revalidatePath("/coffee");
+}
+
+export async function deleteCoffeeMedia(id: string) {
+  const { supabase } = await authed();
+  const media = await ok(supabase.from("coffee_media").select("path").eq("id", id).maybeSingle());
+  if (media) {
+    await ok(supabase.storage.from("goal-photos").remove([media.path]));
+    await ok(supabase.from("coffee_media").delete().eq("id", id));
+  }
+  revalidatePath("/coffee");
 }
 
 // ── Career ────────────────────────────────────────────────────

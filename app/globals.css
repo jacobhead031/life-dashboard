@@ -2340,6 +2340,16 @@ button.goal-card:focus-visible { outline: 2px solid var(--ochre); outline-offset
 .dates-row-score { align-self: flex-start; font-family: var(--font-space-mono), monospace; font-size: 12px; padding: 2px 4px; }
 .dates-x { padding: 2px 7px; font-size: 12px; line-height: 1.4; }
 
+/* ─── Coffee (/coffee): reuses the Dates classes; only the hours and open badge are its own ─── */
+.dates-chip.coffee-open { color: var(--green); border-color: rgba(125,168,123,.45); }
+.dates-chip.coffee-closed { color: var(--ember); border-color: rgba(194,83,45,.45); }
+.coffee-why { color: var(--dust); font-size: 13px; line-height: 1.4; }
+.coffee-hours { border: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; color: var(--dust); }
+.coffee-hours-row { display: grid; grid-template-columns: 44px 1fr 1fr; gap: 8px; align-items: center; }
+.coffee-hours-row > span:nth-child(2):last-child { grid-column: 2 / -1; color: var(--bone); }
+.coffee-hours-row input { background: rgba(0,0,0,.3); border: 1px solid var(--seam); color: var(--bone); border-radius: 8px; padding: 4px 8px; font: inherit; color-scheme: dark; }
+.coffee-hours .d-btn { align-self: flex-start; }
+
 /* ─── Career tab ─────────────────────────────────────────────── */
 .career-gates { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-bottom: 14px; }
 .career-gate { padding: 8px 6px 6px; border-top: 3px solid var(--line); min-width: 0; }

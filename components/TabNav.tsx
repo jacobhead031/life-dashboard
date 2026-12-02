@@ -6,6 +6,7 @@ const TABS = [
   { key: "school", href: "/school", label: "School" },
   { key: "career", href: "/career", label: "Career" },
   { key: "coach", href: "/coach", label: "Coach" }, // /stats lives inside Coach now
+  { key: "coffee", href: "/coffee", label: "Coffee" },
   { key: "projects", href: "/notes", label: "Projects" },
   { key: "budget", href: "/budget", label: "Budget" },
   { key: "goals", href: "/life", label: "Goals" },

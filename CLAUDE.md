@@ -99,6 +99,20 @@ user_settings (+): partner_id uuid
 - "Coming up" = rows with `event_on`, sorted by date; "anytime" = the rest, drag-ordered by `position`.
 - Seed: `lib/date-ideas.json` via `seedDateIdeas` (only when the pair has no rows). `~/health-coach/date_events.py` runs every Sunday 7 pm (`jobs.py dates`): deletes `seed`/`weekly` rows whose `event_until` has passed and nobody did, then `claude -p` with web search adds the next 30 days of free/cheap Toronto events as `source = weekly`.
 
+### `coffee_shop` (+ `coffee_media`) — Coffee (`/coffee`)
+```sql
+coffee_shop: id, user_id, name, neighbourhood, address, maps_url, hours jsonb, visited_on date (null = want to go),
+  rating int 1-10, study_score int 1-10 (null = not a study spot), wifi bool, outlets bool, noise (quiet|medium|loud),
+  seating (few|some|lots), go_to_order, price (free|$|$$|$$$), review, why (the agent's reason),
+  source (manual|agent), position float, created_at
+coffee_media: id, shop_id (fk, cascade), user_id, path, kind (image|video)
+```
+- **Mine only** (plain `user_id = auth.uid()` RLS). The coffee sub-tab on `/dates` is a separate, shared list; nothing syncs between them.
+- `hours` is `{"1": ["07:00","18:00"], …}`, ISO weekday 1=Mon..7=Sun, one open/close pair per day, a missing day = closed. `openState` / `cleanHours` / `mapsUrl` live in `lib/coffee.ts` (check: `node lib/coffee.check.mjs`); "open now" is always Toronto time.
+- Three views: visited (ranked by `rating`), study spots (any shop with a `study_score`, ranked by it), want to go (`position`, new ones on top).
+- Photos reuse the private `goal-photos` bucket at `<user_id>/<shop_id>/<ts>-<filename>`; `deleteCoffeeShop` removes the objects first.
+- **Every second Sunday 8 pm:** `~/health-coach/coffee_recs.py` (second step of `jobs.py dates`, even ISO weeks only) adds 5 shops near home (25 Selby St) with hours as `source = agent`. They are never auto-deleted.
+
 ### `career_*` — Career (`/career`)
 ```sql
 career_todo: id, user_id, week date (Monday), text, done, position
