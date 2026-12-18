@@ -247,7 +247,7 @@ export function TargetsContent({
                   <div className="t-val" style={{ marginTop: 3 }}>
                     <span
                       style={{
-                        fontFamily: "var(--font-space-mono)",
+                        fontFamily: "var(--font-mono)",
                         fontSize: "10px",
                         letterSpacing: "1px",
                         textTransform: "uppercase",
@@ -268,7 +268,7 @@ export function TargetsContent({
                 <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
                   <span
                     style={{
-                      fontFamily: "var(--font-space-mono)",
+                      fontFamily: "var(--font-mono)",
                       fontSize: "13px",
                       color: pct >= 100 ? "var(--green)" : "var(--text)",
                     }}

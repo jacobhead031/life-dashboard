@@ -102,7 +102,7 @@ user_settings (+): partner_id uuid
 ### `coffee_shop` (+ `coffee_media`) — Coffee (`/coffee`)
 ```sql
 coffee_shop: id, user_id, name, neighbourhood, address, maps_url, hours jsonb, visited_on date (null = want to go),
-  rating int 1-10, study_score int 1-10 (null = not a study spot), wifi bool, outlets bool, noise (quiet|medium|loud),
+  rating int 1-10 (overall), coffee_score int 1-10 (the coffee itself), study_score int 1-10 (null = not a study spot), wifi bool, outlets bool, noise (quiet|medium|loud),
   seating (few|some|lots), go_to_order, price (free|$|$$|$$$), review, why (the agent's reason),
   source (manual|agent), position float, created_at
 coffee_media: id, shop_id (fk, cascade), user_id, path, kind (image|video)
@@ -119,7 +119,8 @@ career_todo: id, user_id, week date (Monday), text, done, position
 career_app: id, user_id, role, company, location, term, status (to_apply|applied|interview|offer|watch|closed),
   url, notes, applied_on, heard_on, source (manual|agent), created_at, updated_at
 career_contact: id, user_id, name, role, company, why, channel (email|linkedin), stage (found|pending|accepted|messaged|call),
-  email, linkedin_url, draft (the note to send), sent_on, followup_sent, next_followup, last_touch, do_not_contact, source
+  email, linkedin_url, draft (the note to send), sent_on, followup_sent, next_followup, last_touch, do_not_contact, source,
+  position float (lower = reach first; written by the agent's rank_contacts, the tab sorts by it)
 career_win: id, user_id, happened_on, text, metric   -- brag book
 user_settings (+): sales_exp_since date  -- months of sales-facing experience count from here
 ```
@@ -152,6 +153,15 @@ tri_checkin (+): crowd int 1-5 (pool crowd on swim days)
 - The old `/health` tab and home card were removed Nov 5, 2026 (Coach covers it); `health_day` is still written nightly by `push_health.py` and read by `/coach` and `/stats`. Chart helpers (`Sparkline`, `Bars`, `recoveryColor`) live in `components/Charts.tsx`.
 - **`/stats` tab** (`app/stats/`): headline numbers, 12-week time/load/mileage from `tri_activity`, bests, VO2 max/RHR/HRV/weight trends from `health_day`. Backfill history with `~/health-coach/tri_checkin.py backfill 365` once Garmin data is in Intervals.
 - **`/coach` tab** (`app/coach/`): Today (Done/Skipped/Move + calories), week strip, season, check-in with push-to-talk (Web Speech API, no key), gear. Skipped deletes the Intervals event and Move re-dates it (`lib/intervals.ts`, needs `INTERVALS_API_KEY` + `INTERVALS_ATHLETE_ID` in Vercel; without them the tab is DB-only and says so). A move sets `adjusted_reason = "moved from …"`, which the Sunday rebuild respects. PWA: `app/manifest.ts` starts on `/coach`; `proxy.ts` lets `manifest.webmanifest` through.
+
+### Brick: Today, rings, areas (redesign, Dec 2026)
+- The app is called **Brick**. Four areas in the nav (`components/TabNav.tsx`): Today, Body (`/coach`), Work (`/area/work` + School, Career, Projects), Life (`/area/life` + Goals, Dates, Coffee, Budget). Each area has a colour token (`--body`, `--work`, `--life`); `.g-body|work|life` sets `--tint`.
+- **Light / dark:** `<html data-theme>` from the `theme` cookie (read in `app/layout.tsx`, written by `components/ThemeToggle.tsx`). All colours are tokens in `globals.css`; `[data-theme="light"]` overrides them. Dark draws full rings over a dusk scene, light draws arcs over a sunrise (`components/Rings.tsx`, `.only-dark` / `.only-light`).
+- **Rings** (`lib/rings.ts`, check: `node lib/rings.check.mjs`), per day: Body = every non-rest `tri_session` that day is done/partial (no sessions = closed); Work = `WORK_TARGET` (2) things finished that day, counted from `school_item.done_on`, `career_todo.done_on` and learning steps' `doneDate`; Life = `journal_log` row + `life_move_log` row. All three closed = "a brick laid".
+- `school_item.done_on` / `career_todo.done_on` (migration 027) are stamped by `toggleSchoolItem` / `toggleCareerTodo`. Learning steps carry optional `doneDate` and `due` inside the `steps` jsonb; `stepColumns` keeps both.
+- Today and the Work overview tick things through `components/CheckItem.tsx`, which calls the same server actions as the full pages, then `router.refresh()`.
+- `/area/life` is the one calendar: undone `school_item.due_on`, learning step `due`, `career_contact.next_followup`, key/test/race `tri_session`, undone `date_idea.event_on`, birthdays.
+- The old home cards (`components/cards/*`, `HomeGrid`, `SchoolBanner`, `user_settings.home_order`) are no longer rendered. Habits, monthly goals, targets, weekly goals and ideas pages still exist by URL but nothing links to them.
 
 ## Key rules
 

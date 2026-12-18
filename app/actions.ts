@@ -263,13 +263,20 @@ function link(v: string | null | undefined) {
   return u;
 }
 
-type StepIn = { id: string; title: string; done: boolean };
+type StepIn = { id: string; title: string; done: boolean; doneDate?: string; due?: string };
 
 // Steps live in one jsonb column; the counters and current_label are derived so the home card keeps reading them.
 // ponytail: whole-array write, last save wins. Fine for one user; move to a learning_step table if two tabs ever fight.
 function stepColumns(list: StepIn[]) {
   if (!Array.isArray(list) || list.length > 200) throw new Error("A track can have at most 200 steps");
-  const steps = list.map((s) => ({ id: str(s.id, "Step id", 64), title: cap(s.title, "Step", 300) ?? "", done: s.done === true }));
+  const steps = list.map((s) => ({
+    id: str(s.id, "Step id", 64),
+    title: cap(s.title, "Step", 300) ?? "",
+    done: s.done === true,
+    // Only a ticked step keeps the day it was ticked.
+    ...(s.done === true && s.doneDate ? { doneDate: fmt(s.doneDate, DATE, "Done date") } : {}),
+    ...(s.due ? { due: fmt(s.due, DATE, "Due date") } : {}),
+  }));
   if (new Set(steps.map((s) => s.id)).size !== steps.length) throw new Error("Duplicate step");
   return {
     steps,
@@ -321,6 +328,18 @@ export async function updateTrack(
 export async function saveTrackSteps(id: string, steps: StepIn[]) {
   const { supabase } = await authed();
   await ok(supabase.from("learning_track").update(stepColumns(steps)).eq("id", id));
+  revalidatePath("/learning");
+  revalidatePath("/");
+}
+
+/** Tick or untick one step from outside the learning page (the Today and Work lists). */
+export async function tickTrackStep(trackId: string, stepId: string, done: boolean) {
+  const { supabase } = await authed();
+  const track = await ok(supabase.from("learning_track").select("steps").eq("id", trackId).maybeSingle());
+  if (!track) throw new Error("Track not found");
+  if (!(track.steps as StepIn[]).some((s) => s.id === stepId)) throw new Error("That step no longer exists");
+  const steps = (track.steps as StepIn[]).map((s) => (s.id === stepId ? { ...s, done, doneDate: done ? todayStr() : undefined } : s));
+  await ok(supabase.from("learning_track").update(stepColumns(steps)).eq("id", trackId));
   revalidatePath("/learning");
   revalidatePath("/");
 }
@@ -887,7 +906,7 @@ export async function moveSchoolItem(id: string, dueOn: string) {
 
 export async function toggleSchoolItem(id: string, done: boolean) {
   const { supabase } = await authed();
-  await ok(supabase.from("school_item").update({ done }).eq("id", id));
+  await ok(supabase.from("school_item").update({ done: !!done, done_on: done ? todayStr() : null }).eq("id", id));
   revalidatePath("/school");
   revalidatePath("/");
 }
@@ -1380,7 +1399,7 @@ export async function deleteDateMedia(id: string) {
 // Mine only. Photos share the goal-photos bucket: <user_id>/<shop_id>/<ts>-<filename>.
 
 export type CoffeeEdit = Partial<Pick<CoffeeShop,
-  "name" | "neighbourhood" | "address" | "maps_url" | "hours" | "visited_on" | "rating" | "study_score" | "wifi" | "outlets"
+  "name" | "neighbourhood" | "address" | "maps_url" | "hours" | "visited_on" | "rating" | "coffee_score" | "study_score" | "wifi" | "outlets"
   | "noise" | "seating" | "go_to_order" | "price" | "review">>;
 
 function score10(v: number | null, label: string) {
@@ -1404,6 +1423,7 @@ function coffeeFields(f: CoffeeEdit) {
   if (f.hours !== undefined) row.hours = cleanHours(f.hours);
   if (f.visited_on !== undefined) row.visited_on = f.visited_on ? fmt(f.visited_on, DATE, "Visited date") : null;
   if (f.rating !== undefined) row.rating = score10(f.rating, "Rating");
+  if (f.coffee_score !== undefined) row.coffee_score = score10(f.coffee_score, "Coffee score");
   if (f.study_score !== undefined) row.study_score = score10(f.study_score, "Study score");
   if (f.wifi !== undefined) row.wifi = yesNo(f.wifi);
   if (f.outlets !== undefined) row.outlets = yesNo(f.outlets);
@@ -1523,7 +1543,7 @@ export async function addCareerTodo(week: string, text: string) {
 }
 export async function toggleCareerTodo(id: string, done: boolean) {
   const { supabase } = await authed();
-  await ok(supabase.from("career_todo").update({ done: !!done }).eq("id", id));
+  await ok(supabase.from("career_todo").update({ done: !!done, done_on: done ? todayStr() : null }).eq("id", id));
   revalidateCareer();
 }
 export async function deleteCareerTodo(id: string) {

@@ -128,7 +128,7 @@ export function HabitsContent({
   return (
     <div>
       <div className="detail-top-row">
-        <h1 style={{ fontFamily: "var(--font-space-grotesk)", fontSize: "22px", fontWeight: 600, margin: 0 }}>
+        <h1 style={{ fontFamily: "var(--font-head)", fontSize: "22px", fontWeight: 600, margin: 0 }}>
           Habits
         </h1>
         <button
@@ -199,7 +199,7 @@ export function HabitsContent({
                   aria-expanded={recoloring === habit.id}
                   title="Change colour"
                 />
-                <span style={{ fontFamily: "var(--font-space-grotesk)", fontSize: "16px", fontWeight: 600, flex: 1 }}>
+                <span style={{ fontFamily: "var(--font-head)", fontSize: "16px", fontWeight: 600, flex: 1 }}>
                   {habit.name}
                 </span>
                 <button
@@ -226,7 +226,7 @@ export function HabitsContent({
                 </div>
               )}
               <div style={{ padding: "0 0 16px" }}>
-                <div style={{ fontFamily: "var(--font-space-mono)", fontSize: "10px", letterSpacing: 1, textTransform: "uppercase", color: "var(--muted-2)", marginBottom: 10 }}>
+                <div style={{ fontFamily: "var(--font-mono)", fontSize: "10px", letterSpacing: 1, textTransform: "uppercase", color: "var(--muted-2)", marginBottom: 10 }}>
                   {MONTH_NAMES[currentMonth - 1]} {currentYear}
                 </div>
                 <MonthGrid

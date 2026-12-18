@@ -122,6 +122,7 @@ export function CoffeeContent({ shops: serverShops, media, userId, todayStr: tod
                   {state ? <span className={`dates-chip ${state.open ? "coffee-open" : "coffee-closed"}`}>{state.label}</span> : <span className="dates-chip">hours unknown</span>}
                   {s.neighbourhood && <span className="dates-chip">{s.neighbourhood}</span>}
                   {s.rating !== null && <span className="dates-chip when">{s.rating}/10</span>}
+                  {s.coffee_score !== null && <span className="dates-chip when">coffee {s.coffee_score}/10</span>}
                   {s.study_score !== null && <span className="dates-chip when">study {s.study_score}/10</span>}
                   {view === "study" && studyTags(s).map((t) => <span key={t} className="dates-chip">{t}</span>)}
                   {s.price && <span className="dates-chip">{s.price}</span>}
@@ -318,6 +319,7 @@ function ShopDetail({ shop: s, media, state, userId, today, busy, save, removeMe
             <div className="life-kicker">scores · a study score puts it in the study ranking</div>
             <div className="dates-score-row">
               {scoreSelect("rating", s.rating, (v) => save({ rating: v }))}
+              {scoreSelect("coffee", s.coffee_score, (v) => save({ coffee_score: v }))}
               {scoreSelect("study", s.study_score, (v) => save({ study_score: v }))}
             </div>
           </div>

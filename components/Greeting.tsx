@@ -1,33 +1,12 @@
-"use client";
+import { todayStr } from "@/lib/utils";
 
-import { useEffect, useState } from "react";
-
-export function Greeting({ name = "Jacob" }: { name?: string }) {
-  const [greeting, setGreeting] = useState("good morning");
-  const [dateStr, setDateStr] = useState("");
-
-  useEffect(() => {
-    const now = new Date();
-    const h = now.getHours();
-    setGreeting(
-      h < 12 ? "good morning" : h < 18 ? "good afternoon" : "good evening"
-    );
-
-    const days = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
-    const mons = [
-      "jan","feb","mar","apr","may","jun",
-      "jul","aug","sep","oct","nov","dec",
-    ];
-    setDateStr(`${days[now.getDay()]} · ${mons[now.getMonth()]} ${now.getDate()}`);
-  }, []);
-
+// The header on every page: the app's name and today's date (Toronto, like every other "today").
+export function Greeting() {
+  const date = new Date(`${todayStr()}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
   return (
     <div style={{ display: "flex", alignItems: "baseline", gap: "16px", flex: 1 }}>
-      <div className="greeting">
-        {greeting},{" "}
-        <span className="name">{name}</span>
-      </div>
-      {dateStr && <div className="date-str">{dateStr}</div>}
+      <div className="greeting">Brick</div>
+      <div className="date-str">{date}</div>
     </div>
   );
 }

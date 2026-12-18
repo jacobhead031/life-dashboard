@@ -128,7 +128,7 @@ export function WeeklyGoalsCard({
                   onClick={() => handleProgress(g, -1)}
                   disabled={isPending || g.current <= 0}
                 >−</button>
-                <span style={{ fontFamily: "var(--font-space-mono)", fontSize: "12px", minWidth: 36, textAlign: "center" }}>
+                <span style={{ fontFamily: "var(--font-mono)", fontSize: "12px", minWidth: 36, textAlign: "center" }}>
                   {g.current}/{g.target}
                 </span>
                 <button

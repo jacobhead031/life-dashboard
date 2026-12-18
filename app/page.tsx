@@ -1,226 +1,156 @@
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { addDays, daysBetween, getUpcomingBirthday, todayStr, weekMonday } from "@/lib/utils";
 import { Greeting } from "@/components/Greeting";
 import { SignOutButton } from "@/components/SignOutButton";
 import { BirthdayBanner } from "@/components/BirthdayBanner";
-import { SchoolBanner } from "@/components/SchoolBanner";
-import { SchoolWeekCard, type SchoolItemWithClass } from "@/components/cards/SchoolWeekCard";
-import { ActiveProjectsCard } from "@/components/cards/ActiveProjectsCard";
-import { MonthlyGoalsCard } from "@/components/cards/MonthlyGoalsCard";
-import { BooksCard } from "@/components/cards/BooksCard";
-import { LearningCard } from "@/components/cards/LearningCard";
-import { TargetsCard } from "@/components/cards/TargetsCard";
-import { SunriseSunsetCard } from "@/components/cards/SunriseSunsetCard";
-import { ReflectionCard } from "@/components/cards/ReflectionCard";
-import { BirthdaysCard } from "@/components/cards/BirthdaysCard";
-import { HabitsCard } from "@/components/cards/HabitsCard";
-import { WeeklyGoalsCard } from "@/components/cards/WeeklyGoalsCard";
-import { ThisYearCard } from "@/components/cards/ThisYearCard";
-import { CoachWeekCard } from "@/components/cards/CoachWeekCard";
-import { CareerWeekCard } from "@/components/cards/CareerWeekCard";
-import type { CareerTodo } from "@/lib/types";
 import { TabNav } from "@/components/TabNav";
-import { HomeGrid } from "@/components/HomeGrid";
+import { CheckItem } from "@/components/CheckItem";
+import { MiniRings, Scene } from "@/components/Rings";
+import { closedCount, ringsForDay, workDoneDates, WORK_TARGET, type RingData } from "@/lib/rings";
+import { todayWorkRows, type SchoolRow } from "@/lib/work";
+import { moveGoalForDay } from "@/lib/life";
+import type { CareerTodo, LearningTrack, LifeGoal, TriSession } from "@/lib/types";
 
-type SunTimes = {
-  sunrise: string;
-  sunset: string;
-  dayLength: string;
-  sunPct: number;
-  isDaytime: boolean;
-};
+const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-async function fetchTorontoSunTimes(date: string): Promise<SunTimes | null> {
-  try {
-    const res = await fetch(
-      `https://api.sunrise-sunset.org/json?lat=43.6532&lng=-79.3832&date=${date}&formatted=0`,
-      { next: { revalidate: 3600 } }
-    );
-    if (!res.ok) return null;
-    const json = await res.json();
-    if (json.status !== "OK") return null;
-
-    const fmt = (iso: string) =>
-      new Date(iso).toLocaleTimeString("en-US", {
-        timeZone: "America/Toronto",
-        hour: "numeric",
-        minute: "2-digit",
-        hour12: true,
-      });
-
-    const sunriseMs = new Date(json.results.sunrise).getTime();
-    const sunsetMs  = new Date(json.results.sunset).getTime();
-    const nowMs     = Date.now();
-
-    const diffMs   = sunsetMs - sunriseMs;
-    const hours    = Math.floor(diffMs / 3_600_000);
-    const mins     = Math.floor((diffMs % 3_600_000) / 60_000);
-    const dayLength = `${hours}h ${mins}m`;
-
-    const sunPct    = Math.max(0, Math.min(1, (nowMs - sunriseMs) / (sunsetMs - sunriseMs)));
-    const isDaytime = nowMs >= sunriseMs && nowMs <= sunsetMs;
-
-    return { sunrise: fmt(json.results.sunrise), sunset: fmt(json.results.sunset), dayLength, sunPct, isDaytime };
-  } catch {
-    return null;
-  }
-}
-
+// Today: the three rings, what is left in each, and the week so far. Everything else lives under Body, Work and Life.
 export default async function HomePage() {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
   const today = todayStr();
-  const currentYear = Number(today.slice(0, 4));
-  const currentMonthStr = today.slice(0, 7);
-
   const weekStr = weekMonday(today);
-  const thirtyAgoStr = addDays(today, -30);
-  const plus7Str = addDays(today, 7);
+  const weekEnd = addDays(weekStr, 6);
 
-  // Fetch all data in parallel — RLS ensures we only get this user's rows
+  // RLS keeps every query to this user's rows.
   const [
-    { data: goals },
-    { data: liveProjects },
-    { data: books },
-    { data: tracks },
-    { data: targets },
-    { data: reflections },
-    { data: reflectionNotes },
-    { data: birthdays },
-    { data: ss },
-    sunTimes,
-    { data: habits },
-    { data: habitLogs },
-    { data: weeklyGoals },
-    { data: schoolItems },
-    { data: settings },
-    { data: lifeGoals },
-    { data: doneMove },
-    { data: journal },
-    { data: triWeek },
-    { data: careerTodos },
+    { data: sessions }, { data: schoolOpen }, { data: schoolDone }, { data: todos }, { data: tracks },
+    { data: journal }, { data: moves }, { data: goals }, { data: profile }, { data: birthdays },
   ] = await Promise.all([
-    supabase
-      .from("monthly_goal")
-      .select("*")
-      .eq("month", currentMonthStr)
-      .order("created_at"),
-    supabase
-      .from("projects")
-      .select("*, notes(body)")
-      .eq("status", "active")
-      .eq("notes.done", false)
-      .order("touched_at", { ascending: true })
-      .order("position", { referencedTable: "notes", ascending: true })
-      .limit(1, { referencedTable: "notes" }),
-    supabase
-      .from("book")
-      .select("*")
-      .order("updated_at", { ascending: false }),
-    supabase
-      .from("learning_track")
-      .select("*")
-      .order("updated_at", { ascending: false }),
-    supabase
-      .from("target")
-      .select("*")
-      .eq("year", currentYear)
-      .order("updated_at", { ascending: false }),
-    supabase.from("reflection").select("*").order("updated_at"),
-    supabase
-      .from("reflection_note")
-      .select("*")
-      .order("created_at", { ascending: false }),
-    supabase.from("recurring_date").select("*"),
-    supabase.from("sunrise_sunset").select("*").eq("month", currentMonthStr).maybeSingle(),
-    fetchTorontoSunTimes(today),
-    supabase.from("habit").select("*").order("created_at"),
-    supabase.from("habit_log").select("*").gte("date", thirtyAgoStr).order("date"),
-    supabase.from("weekly_goal").select("*").eq("week", weekStr).order("position").order("created_at"),
-    supabase
-      .from("school_item")
-      .select("*, school_class(name, color)")
-      .gte("due_on", weekStr)
-      .lte("due_on", plus7Str)
-      .order("due_on"),
-    supabase.from("user_settings").select("home_order, journal_start").maybeSingle(),
+    supabase.from("tri_session").select("*").gte("date", weekStr).lte("date", weekEnd).order("date").order("slot"),
+    supabase.from("school_item").select("*, school_class(name)").eq("done", false).lte("due_on", addDays(today, 7)).order("due_on").order("position"),
+    supabase.from("school_item").select("*, school_class(name)").gte("done_on", weekStr),
+    supabase.from("career_todo").select("*").gte("week", weekStr).order("position"),
+    supabase.from("learning_track").select("*").order("updated_at", { ascending: false }),
+    supabase.from("journal_log").select("date").gte("date", weekStr),
+    supabase.from("life_move_log").select("goal_id, move, done_on").gte("done_on", weekStr),
     supabase.from("life_goal").select("*").eq("active", true).order("position"),
-    supabase.from("life_move_log").select("goal_id, move").eq("done_on", today).limit(1).maybeSingle(),
-    supabase.from("journal_log").select("date"),
-    supabase.from("tri_session").select("*").gte("date", weekStr).lte("date", addDays(weekStr, 6)).order("date").order("slot"),
-    supabase.from("career_todo").select("*").gte("week", weekStr).order("week").order("position"),
+    supabase.from("tri_profile").select("race_date").maybeSingle(),
+    supabase.from("recurring_date").select("*"),
   ]);
 
-  // Derive finished-this-year count for books card label
-  const finishedThisYear = (books ?? []).filter(
-    (b) =>
-      b.status === "finished" &&
-      b.date_finished &&
-      b.date_finished.startsWith(`${currentYear}-`)
-  ).length;
+  const week = (sessions ?? []) as TriSession[];
+  const school = [...(schoolDone ?? []), ...(schoolOpen ?? [])] as SchoolRow[];
+  const career = (todos ?? []) as CareerTodo[];
+  const courses = (tracks ?? []) as LearningTrack[];
 
-  // Compute nearest upcoming birthday within its lead window
+  const data: RingData = {
+    sessions: week,
+    workDone: workDoneDates(school, career, courses),
+    journal: (journal ?? []).map((j) => j.date),
+    moves: (moves ?? []).map((m) => m.done_on),
+  };
+  const rings = ringsForDay(today, data);
+  const closed = closedCount(rings);
+  // The week strip: days still to come stay empty.
+  const strip = DAYS.map((label, i) => {
+    const d = addDays(weekStr, i);
+    return { label, d, r: d <= today ? ringsForDay(d, data) : { body: 0, work: 0, life: 0 } };
+  });
+  const fullDays = strip.filter((s) => s.d <= today && closedCount(s.r) === 3).length;
+
+  const bodyRows = week.filter((s) => s.date === today && s.sport !== "rest");
+  const workRows = todayWorkRows(school, career, courses, today);
+  const workToday = data.workDone.filter((d) => d === today).length;
+  const journaled = data.journal.includes(today);
+  const doneMove = (moves ?? []).find((m) => m.done_on === today);
+  const moveGoal = moveGoalForDay((goals ?? []) as LifeGoal[], today);
+  const lifeDone = (journaled ? 1 : 0) + (doneMove ? 1 : 0);
+
   const upcoming = getUpcomingBirthday(birthdays ?? [], today);
-
-  // Nearest unfinished assignment/exam due today or within 7 days
-  const school = (schoolItems ?? []) as SchoolItemWithClass[];
-  const nextDue = school.find((i) => !i.done && i.due_on >= today);
-  const dueIn = nextDue ? daysBetween(today, nextDue.due_on) : 0;
+  const toRace = profile?.race_date ? daysBetween(today, profile.race_date) : null;
 
   return (
     <div className="wrap">
-      {/* ── Header ─────────────────────────────────────────── */}
       <div className="top">
         <Greeting />
         <SignOutButton />
       </div>
       <div className="rule" />
-
       <TabNav active="dashboard" />
 
-      {/* ── Birthday banner (conditional) ──────────────────── */}
-      {upcoming && (
-        <BirthdayBanner
-          name={upcoming.birthday.name}
-          dayName={upcoming.dayName}
-          relLabel={upcoming.relLabel}
-        />
-      )}
-      {nextDue && (
-        <SchoolBanner
-          title={nextDue.title}
-          kind={nextDue.kind}
-          className={nextDue.school_class?.name ?? ""}
-          dayName={new Date(nextDue.due_on + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" })}
-          relLabel={dueIn === 0 ? "today" : dueIn === 1 ? "tomorrow" : `in ${dueIn} days`}
-        />
-      )}
+      {upcoming && <BirthdayBanner name={upcoming.birthday.name} dayName={upcoming.dayName} relLabel={upcoming.relLabel} />}
 
-      {/* ── Bento grid: default order below; the saved order (arrange mode) overrides it ── */}
-      <HomeGrid
-        order={settings?.home_order ?? []}
-        slots={[
-          { id: "this-year", span: 6, href: "/life", node: <ThisYearCard goals={lifeGoals ?? []} doneMove={doneMove ?? null} journalDates={(journal ?? []).map((j) => j.date)} journalStart={settings?.journal_start ?? null} todayStr={today} /> },
-          { id: "habits", span: 6, href: "/habits", node: <HabitsCard habits={habits ?? []} logs={habitLogs ?? []} todayStr={today} /> },
-          { id: "weekly-goals", span: 6, node: <WeeklyGoalsCard goals={weeklyGoals ?? []} weekStr={weekStr} /> },
-          { id: "school", span: 6, href: "/school", node: <SchoolWeekCard items={school} weekStr={weekStr} todayStr={today} /> },
-          { id: "coach", span: 6, href: "/coach", node: <CoachWeekCard sessions={triWeek ?? []} weekStr={weekStr} todayStr={today} /> },
-          { id: "career", span: 6, href: "/career", node: <CareerWeekCard todos={(careerTodos ?? []) as CareerTodo[]} todayStr={today} /> },
-          { id: "monthly-goals", span: 2, href: "/goals", node: <MonthlyGoalsCard goals={goals ?? []} currentMonthStr={currentMonthStr} /> },
-          { id: "projects", span: 4, href: "/notes", node: <ActiveProjectsCard projects={liveProjects ?? []} /> },
-          { id: "books", span: 3, href: "/books", node: <BooksCard books={books ?? []} finishedThisYear={finishedThisYear} /> },
-          { id: "learning", span: 3, href: "/learning", node: <LearningCard tracks={tracks ?? []} /> },
-          { id: "targets", span: 3, href: "/targets", node: <TargetsCard targets={targets ?? []} currentYear={currentYear} /> },
-          { id: "sun", span: 3, node: <SunriseSunsetCard times={sunTimes} ss={ss ?? null} currentMonthStr={currentMonthStr} /> },
-          { id: "reflection", span: 6, href: "/reflection", node: <ReflectionCard reflections={reflections ?? []} notes={reflectionNotes ?? []} /> },
-          { id: "birthdays", span: 6, href: "/birthdays", node: <BirthdaysCard birthdays={birthdays ?? []} /> },
-        ]}
-      />
+      <section className="today-hero">
+        <Scene r={rings} />
+        <div className="hero-text">
+          <h1 className="hero-title">{closed === 3 ? "Brick laid" : `${closed} of 3 closed`}</h1>
+          <p className="hero-sub">{closed === 3 ? "All three rings closed. That is the day." : "Close all three rings and the day is a brick laid."}</p>
+        </div>
+        {toRace != null && toRace >= 0 && <div className="hero-note">{toRace} days to Maine</div>}
+      </section>
+
+      <div className="area-grid">
+        <section className="area-card area-body">
+          <header className="area-head">
+            <Link href="/coach" className="area-name"><span className="tab-dot" />Body</Link>
+            <span className="area-count">{bodyRows.length ? `${bodyRows.filter((s) => s.status === "done" || s.status === "partial").length} of ${bodyRows.length}` : "rest day"}</span>
+          </header>
+          {bodyRows.length === 0 && <p className="area-empty">Nothing planned today. The ring is yours.</p>}
+          {bodyRows.map((s) => (
+            <CheckItem
+              key={s.id}
+              area="body"
+              title={s.title}
+              meta={[s.duration_min ? `${s.duration_min} min` : null, s.status === "skipped" ? "skipped" : s.slot].filter(Boolean).join(" · ")}
+              done={s.status === "done" || s.status === "partial"}
+              act={{ kind: "session", id: s.id }}
+            />
+          ))}
+        </section>
+
+        <section className="area-card area-work">
+          <header className="area-head">
+            <Link href="/area/work" className="area-name"><span className="tab-dot" />Work</Link>
+            <span className="area-count">{Math.min(workToday, WORK_TARGET)} of {WORK_TARGET}</span>
+          </header>
+          {workRows.length === 0 && <p className="area-empty">Nothing on the list. Add an assignment or a to-do under Work.</p>}
+          {workRows.map((r) => <CheckItem key={r.key} area="work" title={r.title} meta={r.meta} done={r.done} act={r.act} />)}
+        </section>
+
+        <section className="area-card area-life">
+          <header className="area-head">
+            <Link href="/area/life" className="area-name"><span className="tab-dot" />Life</Link>
+            <span className="area-count">{lifeDone} of 2</span>
+          </header>
+          <CheckItem area="life" title="Journal" meta="Three lines" done={journaled} act={{ kind: "journal", date: today }} />
+          {doneMove ? (
+            <CheckItem area="life" title={doneMove.move} meta="Today's move" done />
+          ) : moveGoal ? (
+            <CheckItem area="life" title={moveGoal.next_move ?? ""} meta={`Today's move · ${moveGoal.title}`} done={false} act={{ kind: "move", goalId: moveGoal.id }} />
+          ) : (
+            <p className="area-empty"><Link href="/life">Give a goal a next move</Link> to have one here.</p>
+          )}
+        </section>
+      </div>
+
+      <section className="week-card">
+        <header className="area-head">
+          <span className="area-name">This week</span>
+          <span className="area-count">{fullDays} {fullDays === 1 ? "brick" : "bricks"} laid</span>
+        </header>
+        <div className="week-strip">
+          {strip.map((s) => (
+            <div key={s.d} className={`week-day${s.d === today ? " now" : ""}${s.d > today ? " ahead" : ""}`}>
+              <MiniRings r={s.r} />
+              <span>{s.label}</span>
+            </div>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }

@@ -26,7 +26,7 @@ export default async function DatesPage() {
   return (
     <div className="wrap">
       <div className="top">
-        <Greeting name={isGuest(user.email) ? "you two" : "Jacob"} />
+        <Greeting />
         <SignOutButton />
       </div>
       <div className="rule" />

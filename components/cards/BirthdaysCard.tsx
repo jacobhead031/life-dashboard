@@ -67,7 +67,7 @@ export function BirthdaysCard({ birthdays }: { birthdays: RecurringDate[] }) {
             const soon = days <= b.lead_days;
             return (
               <div key={b.id} style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 160 }}>
-                <span style={{ fontFamily: "var(--font-space-mono)", fontSize: "11px", color: soon ? "var(--amber)" : "var(--muted-2)", minWidth: 32 }}>
+                <span style={{ fontFamily: "var(--font-mono)", fontSize: "11px", color: soon ? "var(--amber)" : "var(--muted-2)", minWidth: 32 }}>
                   {days === 0 ? "today" : days === 1 ? "tmrw" : `${days}d`}
                 </span>
                 <span style={{ fontSize: "13.5px", fontWeight: 500 }}>{b.name}</span>

@@ -25,7 +25,7 @@ export default async function CoffeePage() {
   return (
     <div className="wrap">
       <div className="top">
-        <Greeting name="Jacob" />
+        <Greeting />
         <SignOutButton />
       </div>
       <div className="rule" />

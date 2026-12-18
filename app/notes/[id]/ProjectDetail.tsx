@@ -244,11 +244,11 @@ export function ProjectDetail({
           <option value="seed">seed</option>
           <option value="done">done</option>
         </select>
-        <span style={{ marginLeft: "auto", fontFamily: "var(--font-space-mono)", fontSize: "11px", color: "var(--muted-2)" }}>
+        <span style={{ marginLeft: "auto", fontFamily: "var(--font-mono)", fontSize: "11px", color: "var(--muted-2)" }}>
           touched {relTime(initial.touched_at)}
         </span>
         {flash && (
-          <span style={{ fontFamily: "var(--font-space-mono)", fontSize: "11px", color: "var(--green)" }}>
+          <span style={{ fontFamily: "var(--font-mono)", fontSize: "11px", color: "var(--green)" }}>
             ✓ {flash}
           </span>
         )}
@@ -403,7 +403,7 @@ export function ProjectDetail({
           {uploading ? "uploading…" : "↑ attach file"}
         </button>
         {uploadError && (
-          <div style={{ marginTop: 8, fontFamily: "var(--font-space-mono)", fontSize: "11px", color: "var(--coral)" }}>
+          <div style={{ marginTop: 8, fontFamily: "var(--font-mono)", fontSize: "11px", color: "var(--coral)" }}>
             upload failed: {uploadError}
           </div>
         )}

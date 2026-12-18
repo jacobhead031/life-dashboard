@@ -35,7 +35,8 @@ export type Book = {
   updated_at: string;
 };
 
-export type LearningStep = { id: string; title: string; done: boolean };
+// doneDate is stamped when a step is ticked (it feeds the Work ring); due puts the step on the calendar.
+export type LearningStep = { id: string; title: string; done: boolean; doneDate?: string; due?: string };
 
 export type LearningTrack = {
   id: string;
@@ -218,6 +219,7 @@ export type SchoolItem = {
   kind: "assignment" | "exam";
   due_on: string; // YYYY-MM-DD
   done: boolean;
+  done_on: string | null; // the day it was ticked
   position: number;
   created_at: string;
 };
@@ -445,6 +447,7 @@ export type CoffeeShop = {
   hours: Record<string, [string, string]>; // ISO weekday "1".."7" -> [open, close]; missing = closed
   visited_on: string | null; // null = want to go
   rating: number | null; // 1-10 overall
+  coffee_score: number | null; // 1-10, the coffee itself
   study_score: number | null; // 1-10; null = not a study spot
   wifi: boolean | null;
   outlets: boolean | null;
@@ -469,7 +472,7 @@ export type CoffeeMedia = {
 };
 
 // ── Career (/career) ──────────────────────────────────────────
-export type CareerTodo = { id: string; user_id: string; week: string; text: string; done: boolean; position: number; created_at: string };
+export type CareerTodo = { id: string; user_id: string; week: string; text: string; done: boolean; done_on: string | null; position: number; created_at: string };
 
 export type CareerAppStatus = "to_apply" | "applied" | "interview" | "offer" | "watch" | "closed";
 export type CareerApp = {
@@ -483,7 +486,7 @@ export type CareerContact = {
   id: string; user_id: string; name: string; role: string | null; company: string | null; why: string | null;
   channel: "email" | "linkedin"; stage: CareerStage; email: string | null; linkedin_url: string | null; draft: string | null;
   sent_on: string | null; followup_sent: boolean; next_followup: string | null; last_touch: string | null;
-  do_not_contact: boolean; source: "manual" | "agent"; created_at: string;
+  do_not_contact: boolean; source: "manual" | "agent"; position: number; created_at: string;
 };
 
 export type CareerWin = { id: string; user_id: string; happened_on: string | null; text: string; metric: string | null; created_at: string };

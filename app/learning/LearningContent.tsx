@@ -12,6 +12,7 @@ import {
   deleteTrack,
 } from "@/app/actions";
 import type { LearningStep, LearningTrack } from "@/lib/types";
+import { todayStr } from "@/lib/utils";
 
 const CIRC = 2 * Math.PI * 16;
 
@@ -42,12 +43,14 @@ function StepRow({
   n,
   onToggle,
   onRename,
+  onDue,
   onDelete,
 }: {
   step: LearningStep;
   n: number;
   onToggle: () => void;
   onRename: (title: string) => void;
+  onDue: (due: string) => void;
   onDelete: () => void;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: step.id });
@@ -87,6 +90,14 @@ function StepRow({
           if (e.key === "Escape") { e.currentTarget.value = step.title; e.currentTarget.blur(); }
         }}
       />
+      <input
+        type="date"
+        className="step-due"
+        key={step.due ?? ""}
+        defaultValue={step.due ?? ""}
+        aria-label={`Step ${n} due date`}
+        onBlur={(e) => { if (e.target.value !== (step.due ?? "")) onDue(e.target.value); }}
+      />
       <button className="cal-x step-x" aria-label={`Delete step ${n}`} onClick={onDelete}>×</button>
     </div>
   );
@@ -122,8 +133,9 @@ function StepList({ track, onChange }: { track: LearningTrack; onChange: (steps:
               key={s.id}
               step={s}
               n={i + 1}
-              onToggle={() => onChange(patch(s.id, { done: !s.done }))}
+              onToggle={() => onChange(patch(s.id, { done: !s.done, doneDate: s.done ? undefined : todayStr() }))}
               onRename={(title) => onChange(patch(s.id, { title }))}
+              onDue={(due) => onChange(patch(s.id, { due: due || undefined }))}
               onDelete={() => handleDelete(s, i + 1)}
             />
           ))}
@@ -372,7 +384,7 @@ export function LearningContent({ tracks: serverTracks }: { tracks: LearningTrac
                   style={{
                     color: "var(--muted-2)",
                     fontSize: "11px",
-                    fontFamily: "var(--font-space-mono)",
+                    fontFamily: "var(--font-mono)",
                     flexShrink: 0,
                   }}
                 >
