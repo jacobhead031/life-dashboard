@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Newsreader, IBM_Plex_Sans, IBM_Plex_Mono, Cormorant_Garamond } from "next/font/google";
+import { Newsreader, IBM_Plex_Sans, IBM_Plex_Mono } from "next/font/google";
 import { cookies } from "next/headers";
 import "./globals.css";
 
@@ -16,14 +16,6 @@ const mono = IBM_Plex_Mono({
   weight: ["400", "500", "700"],
   subsets: ["latin"],
   variable: "--font-mono",
-});
-
-// Display serif for the life goals pages (.life in globals.css).
-const cormorant = Cormorant_Garamond({
-  weight: ["500", "600", "700"],
-  style: ["normal", "italic"],
-  subsets: ["latin"],
-  variable: "--font-display",
 });
 
 export const metadata: Metadata = {
@@ -47,7 +39,7 @@ export default async function RootLayout({
     <html
       lang="en"
       data-theme={theme}
-      className={`${head.variable} ${sans.variable} ${mono.variable} ${cormorant.variable}`}
+      className={`${head.variable} ${sans.variable} ${mono.variable}`}
     >
       <body>{children}</body>
     </html>

@@ -12,8 +12,8 @@ const STATUS_COLOR: Record<TriSessionStatus, string> = {
   planned: "var(--muted-2)", adjusted: "var(--amber)", done: "var(--green)",
   partial: "var(--amber)", skipped: "var(--coral)", moved: "var(--muted-2)",
 };
-const SPORT_ICON: Record<string, string> = {
-  swim: "🏊", bike: "🚴", run: "🏃", brick: "🚴🏃", strength: "🏋️", hockey: "🏒", mobility: "🧘", test: "⏱", race: "🏁", rest: "😴",
+const SPORT_LABEL: Record<string, string> = {
+  swim: "Swim", bike: "Bike", run: "Run", brick: "Brick", strength: "Lift", hockey: "Hockey", mobility: "Mobility", test: "Test", race: "Race", rest: "Rest",
 };
 const GEAR_STATUSES = ["need", "shopping", "ordered", "have"] as const;
 // Goal splits from the build spec (sub-5:45); re-evaluated at each test checkpoint.
@@ -69,14 +69,14 @@ function SessionCard({ s, today, onStatus, busy }: { s: TriSession; today: strin
   return (
     <div className="coach-session" style={{ "--chip": STATUS_COLOR[s.status] } as React.CSSProperties}>
       <div className="coach-session-head">
-        <span className="coach-sport">{SPORT_ICON[s.sport] ?? "•"}</span>
+        <span className="coach-sport">{SPORT_LABEL[s.sport] ?? s.sport}</span>
         <strong>{s.title}</strong>
         <span className="coach-meta">{s.sport}{s.duration_min ? ` · ${s.duration_min} min` : ""}{s.location ? ` · ${s.location}` : ""}</span>
         <span className="coach-status">{s.status}{s.date !== today ? ` · ${fmtDay(s.date)}` : ""}</span>
       </div>
       {s.purpose && <p className="coach-why">{s.purpose}</p>}
       {s.structure && <pre className="coach-steps">{s.structure}</pre>}
-      {s.adjusted_reason && <p className="coach-adjust">⚠️ {s.adjusted_reason}</p>}
+      {s.adjusted_reason && <p className="coach-adjust">Adjusted: {s.adjusted_reason}</p>}
       {s.sport !== "hockey" && s.sport !== "rest" && (
         <div className="coach-actions">
           {s.sport === "strength" && <Link className="d-btn" href={`/coach/lift?date=${s.date}`}>Log lifts →</Link>}
@@ -241,7 +241,7 @@ export function CoachContent({ today, profile, phases, week, tests, health, chec
                     style={{ "--chip": STATUS_COLOR[s.status] } as React.CSSProperties}
                     onClick={() => setPicked(picked === s.id ? null : s.id)}
                   >
-                    {SPORT_ICON[s.sport] ?? "•"} {s.title}
+                    {s.title}
                     <span className="cal-meta">{s.duration_min ? `${s.duration_min}m` : ""}{s.status !== "planned" ? ` · ${s.status}` : ""}</span>
                   </button>
                 ))}
@@ -281,7 +281,7 @@ export function CoachContent({ today, profile, phases, week, tests, health, chec
                 {tests.map((t) => (
                   <tr key={t.id} className={t.date < today ? "past" : ""} style={{ "--chip": STATUS_COLOR[t.status] } as React.CSSProperties}>
                     <td className="coach-meta">{fmtDay(t.date)}</td>
-                    <td>{SPORT_ICON[t.sport]} {t.title}</td>
+                    <td>{t.title}</td>
                     <td className="coach-status">{t.status}</td>
                   </tr>
                 ))}

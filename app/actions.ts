@@ -72,17 +72,6 @@ function birthday(month = 1, day = 1) {
   if (!Number.isInteger(day) || day < 1 || day > new Date(2024, month, 0).getDate()) throw new Error("Day isn't valid for that month");
 }
 
-// ── Home layout ───────────────────────────────────────────────
-
-export async function saveHomeOrder(order: string[]) {
-  const { supabase, user } = await authed();
-  if (!Array.isArray(order) || order.length > 50 || !order.every((id) => typeof id === "string" && /^[a-z-]{1,30}$/.test(id))) {
-    throw new Error("Invalid card order");
-  }
-  await ok(supabase.from("user_settings").upsert({ user_id: user.id, home_order: order }));
-  revalidatePath("/");
-}
-
 // ── Monthly goals ─────────────────────────────────────────────
 
 export async function toggleGoal(id: string, done: boolean) {

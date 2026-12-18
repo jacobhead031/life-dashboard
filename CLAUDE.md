@@ -162,7 +162,8 @@ tri_checkin (+): crowd int 1-5 (pool crowd on swim days)
 - **Today only lists what is owed today or was finished today** (`todayWorkRows`): finishing a step never pulls the next one forward, so a finished day is all ticks. Break big things into dated pieces (one `school_item` per piece).
 - Today and the Work overview tick things through `components/CheckItem.tsx`, which calls the same server actions as the full pages, then `router.refresh()`.
 - `/area/life` is the one calendar: undone `school_item.due_on`, learning step `due`, `career_contact.next_followup`, key/test/race `tri_session`, birthdays. Date ideas are deliberately not on it (they are ideas, not plans).
-- The old home cards (`components/cards/*`, `HomeGrid`, `SchoolBanner`, `user_settings.home_order`) are no longer rendered. Habits, monthly goals, targets, weekly goals and ideas pages still exist by URL but nothing links to them.
+- The old home cards, `HomeGrid` and `SchoolBanner` were deleted Dec 17, 2026 (`user_settings.home_order` is an unused column now).
+- **One format everywhere:** `.life` (goals, dates, coffee) reads the app tokens instead of its old brown theme; goal photo cards alone keep fixed light-on-dark colours. Labels are sentence case (no uppercase, no wide tracking). `--accent` is the open area's colour (`.wrap:has(.tab-link.area-*.active)`) and fills primary buttons and progress bars. No gradients on chrome, no emoji as icons. Habits, monthly goals, targets, weekly goals and ideas pages still exist by URL but nothing links to them.
 
 ## Key rules
 
