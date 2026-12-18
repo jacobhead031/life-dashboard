@@ -34,10 +34,9 @@ export default async function LifePage({ searchParams }: { searchParams: Promise
   const soon = addDays(today, 7);
   const to = last > soon ? last : soon;
 
-  const [{ data: school }, { data: sessions }, { data: dates }, { data: followups }, { data: tracks }, { data: birthdays }] = await Promise.all([
+  const [{ data: school }, { data: sessions }, { data: followups }, { data: tracks }, { data: birthdays }] = await Promise.all([
     supabase.from("school_item").select("title, kind, due_on, done, school_class(name)").gte("due_on", from).lte("due_on", to),
     supabase.from("tri_session").select("title, sport, date, is_key").gte("date", from).lte("date", to).or("is_key.eq.true,sport.in.(race,test)"),
-    supabase.from("date_idea").select("title, event_on, done_on").gte("event_on", from).lte("event_on", to).is("done_on", null),
     supabase.from("career_contact").select("name, next_followup").gte("next_followup", from).lte("next_followup", to).eq("do_not_contact", false).eq("followup_sent", false),
     supabase.from("learning_track").select("name, steps"),
     supabase.from("recurring_date").select("name, month, day"),
@@ -53,7 +52,7 @@ export default async function LifePage({ searchParams }: { searchParams: Promise
     ),
     ...(followups ?? []).map((c) => ({ date: c.next_followup as string, area: "work" as const, title: `Follow up with ${c.name}`, meta: "Career", href: "/career" })),
     ...(sessions ?? []).map((s) => ({ date: s.date, area: "body" as const, title: s.title, meta: s.sport === "race" ? "Race" : s.sport === "test" ? "Test" : "Key session", href: "/coach" })),
-    ...(dates ?? []).map((d) => ({ date: d.event_on as string, area: "life" as const, title: d.title, meta: "Dates", href: "/dates" })),
+    // Date ideas stay on the Dates tab: an idea with a day on it is not a plan.
     // A birthday lands once in each year the window touches.
     ...[...new Set([from.slice(0, 4), to.slice(0, 4)])].flatMap((y) =>
       (birthdays ?? []).map((b) => ({

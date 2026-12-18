@@ -161,7 +161,7 @@ tri_checkin (+): crowd int 1-5 (pool crowd on swim days)
 - `school_item.done_on` / `career_todo.done_on` (migration 027) are stamped by `toggleSchoolItem` / `toggleCareerTodo`. Learning steps carry optional `doneDate` and `due` inside the `steps` jsonb; `stepColumns` keeps both.
 - **Today only lists what is owed today or was finished today** (`todayWorkRows`): finishing a step never pulls the next one forward, so a finished day is all ticks. Break big things into dated pieces (one `school_item` per piece).
 - Today and the Work overview tick things through `components/CheckItem.tsx`, which calls the same server actions as the full pages, then `router.refresh()`.
-- `/area/life` is the one calendar: undone `school_item.due_on`, learning step `due`, `career_contact.next_followup`, key/test/race `tri_session`, undone `date_idea.event_on`, birthdays.
+- `/area/life` is the one calendar: undone `school_item.due_on`, learning step `due`, `career_contact.next_followup`, key/test/race `tri_session`, birthdays. Date ideas are deliberately not on it (they are ideas, not plans).
 - The old home cards (`components/cards/*`, `HomeGrid`, `SchoolBanner`, `user_settings.home_order`) are no longer rendered. Habits, monthly goals, targets, weekly goals and ideas pages still exist by URL but nothing links to them.
 
 ## Key rules
