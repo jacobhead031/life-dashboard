@@ -14,7 +14,7 @@ export default async function CoachPage() {
 
   const today = todayStr();
   const monday = weekMonday(today);
-  const [{ data: profile }, { data: phases }, { data: week }, { data: tests }, { data: health }, { data: checkins }, { data: gear }] =
+  const [{ data: profile }, { data: phases }, { data: week }, { data: tests }, { data: health }, { data: checkins }, { data: gear }, { data: lifts }] =
     await Promise.all([
       supabase.from("tri_profile").select("*").maybeSingle(),
       supabase.from("tri_phase").select("*").order("start_on"),
@@ -23,6 +23,7 @@ export default async function CoachPage() {
       supabase.from("health_day").select("*").gte("date", addDays(today, -28)).lte("date", today).order("date"),
       supabase.from("tri_checkin").select("*").order("created_at", { ascending: false }).limit(7),
       supabase.from("tri_gear").select("*").order("rank", { nullsFirst: false }),
+      supabase.from("tri_lift_log").select("*").gte("date", addDays(today, -120)).order("date", { ascending: false }).order("set_no"),
     ]);
 
   return (
@@ -42,6 +43,7 @@ export default async function CoachPage() {
         health={health ?? []}
         checkins={checkins ?? []}
         gear={gear ?? []}
+        lifts={lifts ?? []}
         syncOn={intervalsConfigured()}
       />
     </div>

@@ -40,3 +40,15 @@ export function suggest(last: TriLiftSet[], ex: Exercise): { weight: number | nu
   return { weight: w, text: `last time ${w} lb (${last.map((s) => s.reps ?? "?").join(", ")} reps) → floor is ${w} lb` };
 }
 
+
+/** Short name for a session card: "Strength B — upper 2: chest, back, arms" → Upper B / "Chest, back, arms". */
+export function sessionName(title: string): { name: string; sub: string } {
+  const cap = (t: string) => (t ? t[0].toUpperCase() + t.slice(1) : t);
+  const m = title.match(/^(.*?)\s+[—–]\s+(.*)$/);
+  if (!m) return { name: title, sub: "" };
+  const [, head, tail] = m;
+  const colon = tail.indexOf(":");
+  const kind = colon < 0 ? "" : tail.slice(0, colon).replace(/\s*\d+$/, "").trim();
+  const letter = head.match(/^Strength ([A-Z])$/)?.[1];
+  return { name: letter && kind ? `${cap(kind)} ${letter}` : head, sub: cap(tail.slice(colon + 1).trim()) };
+}

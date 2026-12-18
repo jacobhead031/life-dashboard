@@ -1245,6 +1245,12 @@ export async function saveTriCalories(data: { date: string; calories: number | n
   revalidatePath("/coach");
 }
 
+export async function saveKcalTarget(kcal: number | null) {
+  const { supabase, user } = await authed();
+  await ok(supabase.from("tri_profile").update({ kcal_target: kcal == null ? null : Math.round(num(kcal, "Daily target", 0)) }).eq("user_id", user.id));
+  revalidatePath("/coach");
+}
+
 // Lift log: re-saving a day's exercise replaces its sets, so edits are idempotent.
 export async function saveLiftSets(data: {
   date: string;

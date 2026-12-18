@@ -293,6 +293,7 @@ export type TriProfile = {
   weight_kg: number | null;
   hockey_days: number[]; // ISO weekday 1=Mon..7=Sun
   pool_slots: TriPoolSlot[];
+  kcal_target: number | null; // daily calories the Fuel ring fills against
   updated_at: string;
 };
 

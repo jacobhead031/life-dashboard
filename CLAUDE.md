@@ -131,7 +131,7 @@ user_settings (+): sales_exp_since date  -- months of sales-facing experience co
 ### `tri_*` — triathlon coach (`/coach`)
 ```sql
 tri_profile: user_id (pk), race_date, goal_s/floor_s/stretch_s int (seconds), ftp_watts, css_s_100m,
-  thr_run_s_km, lthr, max_hr, weight_kg, hockey_days int[] (ISO 1=Mon..7=Sun), pool_slots jsonb, updated_at
+  thr_run_s_km, lthr, max_hr, weight_kg, hockey_days int[] (ISO 1=Mon..7=Sun), pool_slots jsonb, kcal_target int, updated_at
 tri_phase: id, user_id, name, start_on, end_on, focus, hours_min, hours_max
 tri_session: id, user_id, date, slot (am|pm), sport (swim|bike|run|brick|strength|hockey|mobility|test|race|rest),
   title, purpose, duration_min, structure text (Intervals.icu workout text), is_key, location,
@@ -152,7 +152,7 @@ tri_checkin (+): crowd int 1-5 (pool crowd on swim days)
 - Tests and races are `tri_session` rows (`sport = test|race`); pool slots live on the profile. Seed: `~/health-coach/tri_season.py seed`.
 - The old `/health` tab and home card were removed Nov 5, 2026 (Coach covers it); `health_day` is still written nightly by `push_health.py` and read by `/coach` and `/stats`. Chart helpers (`Sparkline`, `Bars`, `recoveryColor`) live in `components/Charts.tsx`.
 - **`/stats` tab** (`app/stats/`): headline numbers, 12-week time/load/mileage from `tri_activity`, bests, VO2 max/RHR/HRV/weight trends from `health_day`. Backfill history with `~/health-coach/tri_checkin.py backfill 365` once Garmin data is in Intervals.
-- **`/coach` tab** (`app/coach/`): Today (Done/Skipped/Move + calories), week strip, season, check-in with push-to-talk (Web Speech API, no key), gear. Skipped deletes the Intervals event and Move re-dates it (`lib/intervals.ts`, needs `INTERVALS_API_KEY` + `INTERVALS_ATHLETE_ID` in Vercel; without them the tab is DB-only and says so). A move sets `adjusted_reason = "moved from …"`, which the Sunday rebuild respects. PWA: `app/manifest.ts` starts on `/coach`; `proxy.ts` lets `manifest.webmanifest` through.
+- **`/coach` tab** (`app/coach/`): three lanes. Train = today's sessions as a name you click to open (`sessionName` in `lib/lifts.ts` turns "Strength B — upper 2: …" into "Upper B"; lifts show a set table with last time and today's suggestion) plus the week strip. Fuel = calorie ring against `tri_profile.kcal_target` (set under Log food), protein and carbs rings against the day's `health_day` targets, fat has no target. Recover = latest recovery reading (WHOOP can lag), fitness/fatigue, check-in with push-to-talk (Web Speech API, no key). Season and gear fold away below. Skipped deletes the Intervals event and Move re-dates it (`lib/intervals.ts`, needs `INTERVALS_API_KEY` + `INTERVALS_ATHLETE_ID` in Vercel; without them the tab is DB-only and says so). A move sets `adjusted_reason = "moved from …"`, which the Sunday rebuild respects. PWA: `app/manifest.ts` starts on `/coach`; `proxy.ts` lets `manifest.webmanifest` through.
 
 ### Brick: Today, rings, areas (redesign, Dec 2026)
 - The app is called **Brick**. Four areas in the nav (`components/TabNav.tsx`): Today, Body (`/coach`), Work (`/area/work` + School, Career, Projects), Life (`/area/life` + Goals, Dates, Coffee, Budget). Each area has a colour token (`--body`, `--work`, `--life`); `.g-body|work|life` sets `--tint`.

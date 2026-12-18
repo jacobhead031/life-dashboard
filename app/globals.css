@@ -2519,3 +2519,76 @@ a.area-name:hover { color: var(--tint, var(--text)); }
   .area-band { padding: 20px; }
   .month-cell { height: 48px; padding: 6px; }
 }
+
+/* ─── Body page: three lanes, Train / Fuel / Recover (app/coach/CoachContent.tsx) ── */
+.wrap:has(.lanes) { max-width: 1280px; }
+.coach { display: flex; flex-direction: column; gap: 16px; }
+.lanes, .folds { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; align-items: start; }
+.lane { display: flex; flex-direction: column; gap: 16px; min-width: 0; padding: 24px; }
+.lane-title { font-family: var(--font-head), serif; font-size: 28px; line-height: 32px; font-weight: 400; }
+.lane-sub { font-size: 14px; color: var(--muted); margin-top: 2px; }
+.lane-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.lane-h { font-size: 16px; font-weight: 600; }
+.lane-links { display: flex; gap: 16px; font-size: 14px; }
+.lane-links a { color: var(--muted); }
+.lane-links a:hover { color: var(--text); }
+
+.sess { --chip: var(--muted-2); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+.wk + .sess { margin-top: 12px; }
+.sess summary { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; cursor: pointer; list-style: none; border-radius: 8px; }
+.sess summary::-webkit-details-marker, .fold > summary::-webkit-details-marker, .lane-fold > summary::-webkit-details-marker { display: none; }
+.sess summary:focus-visible, .fold > summary:focus-visible, .lane-fold > summary:focus-visible, .wk-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.sess-text { flex: 1 1 180px; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.sess-kicker { font-family: var(--font-mono), monospace; font-size: 13px; color: var(--accent); }
+.sess-kicker em { font-style: normal; color: var(--chip); }
+.sess-name { font-family: var(--font-head), serif; font-size: 32px; line-height: 36px; }
+.sess-sub { font-size: 14px; color: var(--muted); }
+.sess-hint { height: 40px; padding: 0 16px; display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 12px; font-size: 14px; font-weight: 500; }
+.sess-hint::after { content: "Show workout"; }
+.sess details[open] .sess-hint::after { content: "Hide workout"; }
+.sess summary:hover .sess-hint { border-color: var(--muted-2); }
+.sess-body { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+.sess-body .coach-why { margin: 0 0 8px; }
+.sess-table { overflow-x: auto; }
+.sess-row { display: grid; grid-template-columns: minmax(0, 1fr) 52px 56px 56px; gap: 0 8px; align-items: center; min-height: 40px; border-top: 1px solid var(--line); font-size: 14px; }
+.sess-row span + span { font-family: var(--font-mono), monospace; font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sess-row span { padding: 6px 0; }
+.sess-row span:nth-child(3) { color: var(--muted); }
+.sess-row span:last-child { color: var(--accent); }
+.sess-row.sess-th { border-top: 0; min-height: 28px; }
+.sess-row.sess-th span { font-family: var(--font-mono), monospace; font-size: 12px; color: var(--muted); }
+.sess .coach-actions { margin-top: 16px; }
+
+.wk-note { margin: 4px 0 12px; }
+.wk { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.wk-day { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.wk-dow { text-align: center; font-family: var(--font-mono), monospace; font-size: 12px; line-height: 16px; color: var(--muted); padding-bottom: 2px; }
+.wk-day.today .wk-dow { color: var(--accent); font-weight: 600; }
+.wk-chip { height: 40px; padding: 0 2px; border: 1px solid var(--line); border-radius: 10px; background: transparent; color: var(--muted); font: inherit; font-size: 11.5px; font-weight: 500; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wk-chip:hover { border-color: var(--muted-2); }
+.wk-chip.done, .wk-chip.partial { background: var(--card-hi); color: var(--text); }
+.wk-chip.skipped { text-decoration: line-through; }
+.wk-day.today .wk-chip.planned, .wk-day.today .wk-chip.adjusted { background: var(--accent); border-color: var(--accent); color: var(--base-2); }
+.wk-chip.on { box-shadow: 0 0 0 2px var(--accent); }
+
+.dial { position: relative; flex: none; }
+.dial svg { display: block; width: 100%; height: 100%; }
+.dial-mid { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.dial-num { font-family: var(--font-head), serif; line-height: 1; font-variant-numeric: tabular-nums; }
+.dial-cap { font-size: 12px; color: var(--muted); margin-top: 4px; }
+.fuel-big { display: flex; justify-content: center; }
+.fuel-macros { display: flex; justify-content: space-around; gap: 8px; }
+.fuel-macro { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); text-align: center; }
+.fuel-target { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+.coach-pain input { width: auto; }
+.rec-top { display: flex; align-items: center; gap: 20px; }
+.rec-facts { display: flex; flex-direction: column; gap: 10px; font-size: 15px; }
+.rec-facts b { font-weight: 600; }
+
+.lane-fold { border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; }
+.lane-fold > summary, .fold > summary { cursor: pointer; list-style: none; border-radius: 8px; }
+.lane-fold > summary { font-size: 15px; font-weight: 500; }
+.lane-fold[open] > summary { margin-bottom: 12px; }
+.fold > summary { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 16px; font-weight: 600; }
+.fold > summary span { font-family: var(--font-mono), monospace; font-size: 13px; font-weight: 400; color: var(--muted); }
+.fold[open] > summary { margin-bottom: 16px; }
