@@ -8,7 +8,7 @@ import { BirthdayBanner } from "@/components/BirthdayBanner";
 import { TabNav } from "@/components/TabNav";
 import { CheckItem } from "@/components/CheckItem";
 import { MiniRings, Scene } from "@/components/Rings";
-import { closedCount, ringsForDay, workDoneDates, WORK_TARGET, type RingData } from "@/lib/rings";
+import { closedCount, ringsForDay, workOn, workThings, type RingData } from "@/lib/rings";
 import { todayWorkRows, type SchoolRow } from "@/lib/work";
 import { moveGoalForDay } from "@/lib/life";
 import type { CareerTodo, LearningTrack, LifeGoal, TriSession } from "@/lib/types";
@@ -31,7 +31,7 @@ export default async function HomePage() {
     { data: journal }, { data: moves }, { data: goals }, { data: profile }, { data: birthdays },
   ] = await Promise.all([
     supabase.from("tri_session").select("*").gte("date", weekStr).lte("date", weekEnd).order("date").order("slot"),
-    supabase.from("school_item").select("*, school_class(name)").eq("done", false).lte("due_on", addDays(today, 7)).order("due_on").order("position"),
+    supabase.from("school_item").select("*, school_class(name)").eq("done", false).lte("due_on", weekEnd).order("due_on").order("position"),
     supabase.from("school_item").select("*, school_class(name)").gte("done_on", weekStr),
     supabase.from("career_todo").select("*").gte("week", weekStr).order("position"),
     supabase.from("learning_track").select("*").order("updated_at", { ascending: false }),
@@ -49,7 +49,7 @@ export default async function HomePage() {
 
   const data: RingData = {
     sessions: week,
-    workDone: workDoneDates(school, career, courses),
+    work: workThings(school, career, courses),
     journal: (journal ?? []).map((j) => j.date),
     moves: (moves ?? []).map((m) => m.done_on),
   };
@@ -64,7 +64,7 @@ export default async function HomePage() {
 
   const bodyRows = week.filter((s) => s.date === today && s.sport !== "rest");
   const workRows = todayWorkRows(school, career, courses, today);
-  const workToday = data.workDone.filter((d) => d === today).length;
+  const work = workOn(today, data.work);
   const journaled = data.journal.includes(today);
   const doneMove = (moves ?? []).find((m) => m.done_on === today);
   const moveGoal = moveGoalForDay((goals ?? []) as LifeGoal[], today);
@@ -115,9 +115,9 @@ export default async function HomePage() {
         <section className="area-card area-work">
           <header className="area-head">
             <Link href="/area/work" className="area-name"><span className="tab-dot" />Work</Link>
-            <span className="area-count">{Math.min(workToday, WORK_TARGET)} of {WORK_TARGET}</span>
+            <span className="area-count">{work.total ? `${work.done} of ${work.total}` : "nothing due"}</span>
           </header>
-          {workRows.length === 0 && <p className="area-empty">Nothing on the list. Add an assignment or a to-do under Work.</p>}
+          {workRows.length === 0 && <p className="area-empty">Nothing due today. The ring is yours.</p>}
           {workRows.map((r) => <CheckItem key={r.key} area="work" title={r.title} meta={r.meta} done={r.done} act={r.act} />)}
         </section>
 

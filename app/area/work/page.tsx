@@ -6,8 +6,8 @@ import { Greeting } from "@/components/Greeting";
 import { SignOutButton } from "@/components/SignOutButton";
 import { TabNav } from "@/components/TabNav";
 import { CheckItem } from "@/components/CheckItem";
-import { careerRows, schoolRows, stepRows, type SchoolRow, type WorkRow } from "@/lib/work";
-import { workDoneDates, WORK_TARGET } from "@/lib/rings";
+import { careerRows, nextStepRows, schoolRows, type SchoolRow, type WorkRow } from "@/lib/work";
+import { workOn, workThings } from "@/lib/rings";
 import type { CareerTodo, LearningTrack } from "@/lib/types";
 
 function Card({ title, count, href, rows, empty }: { title: string; count: string; href: string; rows: WorkRow[]; empty: string }) {
@@ -40,7 +40,7 @@ export default async function WorkPage() {
   const school = [...(schoolOpen ?? []), ...(schoolDone ?? [])] as SchoolRow[];
   const career = (todos ?? []) as CareerTodo[];
   const courses = (tracks ?? []) as LearningTrack[];
-  const doneToday = workDoneDates(school, career, courses).filter((d) => d === today).length;
+  const work = workOn(today, workThings(school, career, courses));
 
   return (
     <div className="wrap">
@@ -54,14 +54,14 @@ export default async function WorkPage() {
       <section className="area-band area-work">
         <div>
           <h1 className="hero-title">Work</h1>
-          <p className="hero-sub">{Math.min(doneToday, WORK_TARGET)} of {WORK_TARGET} today. Finish {WORK_TARGET} things and the ring closes.</p>
+          <p className="hero-sub">{work.total ? `${work.done} of ${work.total} today.` : "Nothing due today."} Finish what is due today and the ring closes.</p>
         </div>
       </section>
 
       <div className="area-grid">
         <Card title="School" count="next 14 days" href="/school" rows={schoolRows(school, today)} empty="Nothing due in the next two weeks." />
         <Card title="Career" count={`${career.filter((t) => t.done).length} of ${career.length} this week`} href="/career" rows={careerRows(career)} empty="No priorities set this week." />
-        <Card title="Courses" count={`${courses.length} ${courses.length === 1 ? "track" : "tracks"}`} href="/learning" rows={stepRows(courses, today)} empty="No course steps left." />
+        <Card title="Courses" count={`${courses.length} ${courses.length === 1 ? "track" : "tracks"}`} href="/learning" rows={nextStepRows(courses, today)} empty="No course steps left." />
       </div>
 
       <nav className="link-row" aria-label="More in Work">

@@ -30,31 +30,35 @@ export function careerRows(todos: CareerTodo[]): WorkRow[] {
   return todos.map((t) => ({ key: `c-${t.id}`, title: t.text, meta: "Career", done: t.done, act: { kind: "career", id: t.id } }));
 }
 
-/** Per course: any step ticked today, then the first open one. */
-export function stepRows(tracks: LearningTrack[], today: string): WorkRow[] {
+function stepRows(t: LearningTrack, today: string, steps = t.steps): WorkRow[] {
+  return steps.map((s) => ({
+    key: `l-${t.id}-${s.id}`,
+    title: s.title || t.name,
+    meta: [t.name, !s.done && s.due ? `due ${dueLabel(s.due, today)}` : null].filter(Boolean).join(" · "),
+    done: s.done,
+    act: { kind: "step", trackId: t.id, stepId: s.id } as CheckAct,
+  }));
+}
+
+/** The Work overview, per course: any step ticked today, then the first open one. */
+export function nextStepRows(tracks: LearningTrack[], today: string): WorkRow[] {
   return tracks.flatMap((t) => {
     const next = t.steps.find((s) => !s.done);
-    const shown = [...t.steps.filter((s) => s.done && s.doneDate === today), ...(next ? [next] : [])];
-    return shown.map((s) => ({
-      key: `l-${t.id}-${s.id}`,
-      title: s.title || t.name,
-      meta: [t.name, !s.done && s.due ? `due ${dueLabel(s.due, today)}` : null].filter(Boolean).join(" · "),
-      done: s.done,
-      act: { kind: "step", trackId: t.id, stepId: s.id } as CheckAct,
-    }));
+    return stepRows(t, today, [...t.steps.filter((s) => s.done && s.doneDate === today), ...(next ? [next] : [])]);
   });
 }
 
-/** Today's short list: what was finished today, then the next few open things. */
-export function todayWorkRows(school: SchoolRow[], todos: CareerTodo[], tracks: LearningTrack[], today: string, open = 4): WorkRow[] {
+/**
+ * Today's list: what is due by today, plus anything finished today. Finishing something never
+ * pulls the next thing forward, so a finished day reads as all ticks.
+ */
+export function todayWorkRows(school: SchoolRow[], todos: CareerTodo[], tracks: LearningTrack[], today: string): WorkRow[] {
+  const steps = tracks.map((t) => ({ ...t, steps: t.steps.filter((s) => (s.done ? s.doneDate === today : !!s.due && s.due <= today)) }));
   const all = [
-    ...schoolRows(school.filter((i) => (i.done ? i.done_on === today : true)), today),
-    // Only courses in play: the active one, or one whose next step is due within a week.
-    ...stepRows(tracks.filter((t) => {
-      const next = t.steps.find((x) => !x.done);
-      return t.accent === "amber" || (!!next?.due && daysBetween(today, next.due) <= 7) || t.steps.some((x) => x.done && x.doneDate === today);
-    }), today),
-    ...careerRows(todos.filter((t) => (t.done ? t.done_on === today : true)).sort((a, b) => a.position - b.position)),
+    ...schoolRows(school.filter((i) => (i.done ? i.done_on === today : i.due_on <= today)), today),
+    ...steps.flatMap((t) => stepRows(t, today)),
+    // Career to-dos belong to a week, not a day: they show here once ticked.
+    ...careerRows(todos.filter((t) => t.done && t.done_on === today)),
   ];
-  return [...all.filter((r) => r.done), ...all.filter((r) => !r.done).slice(0, open)];
+  return [...all.filter((r) => r.done), ...all.filter((r) => !r.done)];
 }
