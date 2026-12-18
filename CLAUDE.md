@@ -50,7 +50,7 @@ start_time time (nullable), color text (#RRGGBB, Google Calendar palette), creat
 ```sql
 user_id uuid (pk), home_order text[] (default '{}')
 ```
-- `home_order` is the home dashboard card order (ids from the `slots` list in `app/page.tsx`). Empty = default order; ids it doesn't mention keep their default place after it (`applyOrder` in `components/HomeGrid.tsx`). A new home card only needs a new slot entry.
+- `home_order` was the old home card order; nothing reads it since the Brick redesign.
 
 ### `school_item`
 ```sql
