@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ThemeToggle } from "./ThemeToggle";
 
-// Four areas on the top row; the pages inside the open one on a second row.
+// Four areas (plus Career, on trial) on the top row; the pages inside the open one on a second row.
 // Move a line to move a tab; add a line to add one. An area's first tab is where its name links to.
 const GROUPS = [
   { key: "today", label: "Today", tabs: [{ key: "dashboard", href: "/", label: "Today" }] },
@@ -12,10 +12,10 @@ const GROUPS = [
     tabs: [
       { key: "work", href: "/area/work", label: "Overview" },
       { key: "school", href: "/school", label: "School" },
-      { key: "career", href: "/career", label: "Career" },
       { key: "projects", href: "/notes", label: "Projects" },
     ],
   },
+  { key: "career", label: "Career", tabs: [{ key: "career", href: "/career", label: "Career" }] }, // trial, Dec 20: one click away; shares Work's colour
   {
     key: "life",
     label: "Life",

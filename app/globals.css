@@ -1216,7 +1216,7 @@ body {
 .tab-link.active { color: var(--text); font-weight: 600; border-color: var(--tint, var(--muted)); }
 .tab-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--tint, var(--muted)); }
 .area-body { --tint: var(--body); }
-.area-work { --tint: var(--work); }
+.area-work, .area-career { --tint: var(--work); }
 .area-life { --tint: var(--life); }
 /* Second row: the pages inside the open area. */
 .tab-row.sub .tab-link { min-height: 36px; font-size: 14px; border: 0; border-radius: 10px; }
@@ -2413,7 +2413,7 @@ button.goal-card:focus-visible { outline: 2px solid var(--ochre); outline-offset
 /* One accent per area: primary buttons, progress fills and highlights take the open area's colour. */
 :root { --accent: var(--text); }
 .wrap:has(.tab-link.area-body.active) { --accent: var(--body); }
-.wrap:has(.tab-link.area-work.active) { --accent: var(--work); }
+.wrap:has(.tab-link.area-work.active), .wrap:has(.tab-link.area-career.active) { --accent: var(--work); }
 .wrap:has(.tab-link.area-life.active) { --accent: var(--life); }
 .wrap:has(.tab-link.area-life.active) .life { --ochre: var(--life); }
 
