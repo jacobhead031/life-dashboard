@@ -25,9 +25,10 @@ function run(act: CheckAct, done: boolean) {
   }
 }
 
-export function CheckItem({ title, meta, done, area, act }: {
+export function CheckItem({ title, meta, done, area, act, url }: {
   title: string;
   meta?: string;
+  url?: string; // the title opens it in a new tab (a course step's video)
   done: boolean;
   area: "body" | "work" | "life";
   act?: CheckAct; // none = a finished thing shown for the record
@@ -58,7 +59,7 @@ export function CheckItem({ title, meta, done, area, act }: {
         )}
       </button>
       <div className="check-text">
-        <div className="check-title">{title}</div>
+        <div className="check-title">{url ? <a href={url} target="_blank" rel="noreferrer">{title}</a> : title}</div>
         {meta && <div className="check-meta">{meta}</div>}
       </div>
     </div>

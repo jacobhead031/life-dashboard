@@ -18,7 +18,7 @@ function Card({ title, count, href, rows, empty }: { title: string; count: strin
         <span className="area-count">{count}</span>
       </header>
       {rows.length === 0 && <p className="area-empty">{empty}</p>}
-      {rows.map((r) => <CheckItem key={r.key} area="work" title={r.title} meta={r.meta} done={r.done} act={r.act} />)}
+      {rows.map((r) => <CheckItem key={r.key} area="work" title={r.title} meta={r.meta} done={r.done} act={r.act} url={r.url} />)}
     </section>
   );
 }

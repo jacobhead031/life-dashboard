@@ -5,7 +5,7 @@ import type { CareerTodo, LearningTrack, SchoolItem } from "./types";
 import { daysBetween } from "./utils";
 
 export type SchoolRow = SchoolItem & { school_class: { name: string } | null };
-export type WorkRow = { key: string; title: string; meta: string; done: boolean; act: CheckAct };
+export type WorkRow = { key: string; title: string; meta: string; done: boolean; act: CheckAct; url?: string };
 
 /** "today", "tomorrow", "overdue", or a short date. */
 export function dueLabel(due: string, today: string): string {
@@ -36,6 +36,7 @@ function stepRows(t: LearningTrack, today: string, steps = t.steps): WorkRow[] {
     title: s.title || t.name,
     meta: [t.name, !s.done && s.due ? `due ${dueLabel(s.due, today)}` : null].filter(Boolean).join(" · "),
     done: s.done,
+    url: s.url,
     act: { kind: "step", trackId: t.id, stepId: s.id } as CheckAct,
   }));
 }

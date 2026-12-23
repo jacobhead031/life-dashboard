@@ -118,7 +118,7 @@ export default async function HomePage() {
             <span className="area-count">{work.total ? `${work.done} of ${work.total}` : "nothing due"}</span>
           </header>
           {workRows.length === 0 && <p className="area-empty">Nothing due today. The ring is yours.</p>}
-          {workRows.map((r) => <CheckItem key={r.key} area="work" title={r.title} meta={r.meta} done={r.done} act={r.act} />)}
+          {workRows.map((r) => <CheckItem key={r.key} area="work" title={r.title} meta={r.meta} done={r.done} act={r.act} url={r.url} />)}
         </section>
 
         <section className="area-card area-life">

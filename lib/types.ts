@@ -35,8 +35,9 @@ export type Book = {
   updated_at: string;
 };
 
-// doneDate is stamped when a step is ticked (it feeds the Work ring); due puts the step on the calendar.
-export type LearningStep = { id: string; title: string; done: boolean; doneDate?: string; due?: string };
+// doneDate is stamped when a step is ticked (it feeds the Work ring); due puts the step on the calendar;
+// url makes the step's name a link wherever it is listed (the video to watch for that session).
+export type LearningStep = { id: string; title: string; done: boolean; doneDate?: string; due?: string; url?: string };
 
 export type LearningTrack = {
   id: string;

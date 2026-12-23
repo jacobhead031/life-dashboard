@@ -36,7 +36,7 @@ size bigint, created_at timestamptz
 id uuid, user_id uuid, name text, steps jsonb (default '[]'), total_steps int, completed_steps int,
 current_label text, accent text ('amber' | 'sky'), url text, notes text, updated_at timestamptz
 ```
-- `steps` is `[{ id, title, done }]` in display order and is the source of truth. `total_steps`, `completed_steps` and `current_label` (title of the first unchecked step) are derived and rewritten with it by `saveTrackSteps` — never write them on their own.
+- `steps` is `[{ id, title, done, doneDate?, due?, url? }]` in display order and is the source of truth. A step's `url` (http(s)) makes its name a link on Today, the Work overview and `/learning` ("Watch"); it is set from the terminal, there is no field for it in the UI. `total_steps`, `completed_steps` and `current_label` (title of the first unchecked step) are derived and rewritten with it by `saveTrackSteps` — never write them on their own.
 - `url` must be http(s); it renders as the course link on `/learning` and on the home card.
 
 ### `school_class`

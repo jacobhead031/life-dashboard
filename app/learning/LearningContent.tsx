@@ -90,6 +90,7 @@ function StepRow({
           if (e.key === "Escape") { e.currentTarget.value = step.title; e.currentTarget.blur(); }
         }}
       />
+      {step.url && <a className="step-link" href={step.url} target="_blank" rel="noreferrer">Watch</a>}
       <input
         type="date"
         className="step-due"

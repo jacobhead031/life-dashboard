@@ -252,7 +252,7 @@ function link(v: string | null | undefined) {
   return u;
 }
 
-type StepIn = { id: string; title: string; done: boolean; doneDate?: string; due?: string };
+type StepIn = { id: string; title: string; done: boolean; doneDate?: string; due?: string; url?: string };
 
 // Steps live in one jsonb column; the counters and current_label are derived so the home card keeps reading them.
 // ponytail: whole-array write, last save wins. Fine for one user; move to a learning_step table if two tabs ever fight.
@@ -265,6 +265,7 @@ function stepColumns(list: StepIn[]) {
     // Only a ticked step keeps the day it was ticked.
     ...(s.done === true && s.doneDate ? { doneDate: fmt(s.doneDate, DATE, "Done date") } : {}),
     ...(s.due ? { due: fmt(s.due, DATE, "Due date") } : {}),
+    ...(s.url && link(s.url) ? { url: link(s.url)! } : {}),
   }));
   if (new Set(steps.map((s) => s.id)).size !== steps.length) throw new Error("Duplicate step");
   return {
