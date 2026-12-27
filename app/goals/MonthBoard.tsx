@@ -12,6 +12,7 @@ export function MonthBoard({ month, focus, photos }: { month: string; focus: Mon
   const [pending, startTransition] = useTransition();
   const [progress, setProgress] = useState<string | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
+  const [lineError, setLineError] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
   async function upload(files: File[]) {
@@ -47,30 +48,39 @@ export function MonthBoard({ month, focus, photos }: { month: string; focus: Mon
   return (
     <div className="month-board">
       {focus ? (
-        <label className="month-lines">
-          <span className="card-label">Lines for “{focus.text}”, one per row</span>
-          <textarea
-            key={focus.id}
-            defaultValue={focus.lines.join("\n")}
-            rows={4}
-            placeholder={"A prompt, a thing to try, a reminder…"}
-            onBlur={(e) => {
-              const lines = e.target.value.split("\n");
-              if (lines.join("\n").trim() !== focus.lines.join("\n")) startTransition(async () => { await saveFocusLines(focus.id, lines); });
-            }}
-          />
-        </label>
+        <>
+          <label className="month-lines">
+            <span className="card-label">Lines for “{focus.text}”, one per row</span>
+            <textarea
+              key={focus.id}
+              defaultValue={focus.lines.join("\n")}
+              rows={4}
+              placeholder={"A prompt, a thing to try, a reminder…"}
+              onBlur={(e) => {
+                // Same cleanup and limits as saveFocusLines: a throw there replaces the page and loses the text.
+                const lines = e.target.value.split("\n").map((l) => l.trim()).filter(Boolean);
+                if (lines.length > 40 || lines.some((l) => l.length > 200)) {
+                  setLineError("Up to 40 lines of 200 characters each. Shorten it and click away to save.");
+                  return;
+                }
+                setLineError(null);
+                if (lines.join("\n") !== focus.lines.join("\n")) startTransition(async () => { await saveFocusLines(focus.id, lines); });
+              }}
+            />
+          </label>
+          {lineError && <p className="month-hint" role="alert">{lineError}</p>}
+        </>
       ) : (
         <p className="month-hint">Star a goal above to make it this month’s focus.</p>
       )}
 
       <div className="card-label" style={{ marginTop: 16 }}>Photos · {photos.length}</div>
       <div className="month-thumbs">
-        {photos.map((p) => (
+        {photos.map((p, i) => (
           <div key={p.id} className="month-thumb">
             {/* eslint-disable-next-line @next/next/no-img-element -- signed, short-lived storage URL; next/image would need remotePatterns and re-optimise private files */}
             {p.url && <img src={p.url} alt="" />}
-            <button type="button" className="d-btn danger" disabled={pending} aria-label="Remove photo" onClick={() => startTransition(async () => { await deleteMonthPhoto(p.id); })}>
+            <button type="button" className="d-btn danger" disabled={pending} aria-label={`Remove photo ${i + 1}`} onClick={() => startTransition(async () => { await deleteMonthPhoto(p.id); })}>
               Remove
             </button>
           </div>
