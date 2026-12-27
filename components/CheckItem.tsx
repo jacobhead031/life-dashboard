@@ -2,7 +2,7 @@
 
 import { useOptimistic, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { completeMove, logJournal, setTriSessionStatus, tickTrackStep, toggleCareerTodo, toggleSchoolItem } from "@/app/actions";
+import { completeMove, logJournal, setTriSessionStatus, tickTrackStep, toggleCareerTodo, toggleGoal, toggleSchoolItem } from "@/app/actions";
 
 // What ticking the row does. Each one is an existing server action, so the Today and
 // Work lists write exactly what the full pages write.
@@ -12,7 +12,8 @@ export type CheckAct =
   | { kind: "session"; id: string }
   | { kind: "step"; trackId: string; stepId: string }
   | { kind: "journal"; date: string }
-  | { kind: "move"; goalId: string };
+  | { kind: "move"; goalId: string }
+  | { kind: "monthly"; id: string };
 
 function run(act: CheckAct, done: boolean) {
   switch (act.kind) {
@@ -22,6 +23,7 @@ function run(act: CheckAct, done: boolean) {
     case "step": return tickTrackStep(act.trackId, act.stepId, done);
     case "journal": return logJournal(act.date, done);
     case "move": return completeMove(act.goalId);
+    case "monthly": return toggleGoal(act.id, done);
   }
 }
 

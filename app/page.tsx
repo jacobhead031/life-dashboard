@@ -10,8 +10,8 @@ import { CheckItem } from "@/components/CheckItem";
 import { MiniRings, Scene } from "@/components/Rings";
 import { closedCount, ringsForDay, workOn, workThings, type RingData } from "@/lib/rings";
 import { todayWorkRows, type SchoolRow } from "@/lib/work";
-import { moveGoalForDay } from "@/lib/life";
-import type { CareerTodo, LearningTrack, LifeGoal, TriSession } from "@/lib/types";
+import { moveGoalForDay, pickForHour } from "@/lib/life";
+import type { CareerTodo, LearningTrack, LifeGoal, MonthlyGoal, MonthPhoto, TriSession } from "@/lib/types";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
@@ -24,11 +24,12 @@ export default async function HomePage() {
   const today = todayStr();
   const weekStr = weekMonday(today);
   const weekEnd = addDays(weekStr, 6);
+  const month = today.slice(0, 7);
 
   // RLS keeps every query to this user's rows.
   const [
     { data: sessions }, { data: schoolOpen }, { data: schoolDone }, { data: todos }, { data: tracks },
-    { data: journal }, { data: moves }, { data: goals }, { data: profile }, { data: birthdays },
+    { data: journal }, { data: moves }, { data: goals }, { data: profile }, { data: birthdays }, { data: mgoals }, { data: mphotos },
   ] = await Promise.all([
     supabase.from("tri_session").select("*").gte("date", weekStr).lte("date", weekEnd).order("date").order("slot"),
     supabase.from("school_item").select("*, school_class(name)").eq("done", false).lte("due_on", weekEnd).order("due_on").order("position"),
@@ -40,6 +41,8 @@ export default async function HomePage() {
     supabase.from("life_goal").select("*").eq("active", true).order("position"),
     supabase.from("tri_profile").select("race_date").maybeSingle(),
     supabase.from("recurring_date").select("*"),
+    supabase.from("monthly_goal").select("*").eq("month", month).order("created_at"),
+    supabase.from("month_photo").select("*").eq("month", month).order("created_at"),
   ]);
 
   const week = (sessions ?? []) as TriSession[];
@@ -73,6 +76,23 @@ export default async function HomePage() {
   const upcoming = getUpcomingBirthday(birthdays ?? [], today);
   const toRace = profile?.race_date ? daysBetween(today, profile.race_date) : null;
 
+  // The month card: one focus, one of its photos and one of its lines, changing on the hour.
+  const monthGoals = (mgoals ?? []) as MonthlyGoal[];
+  const focus = monthGoals.find((g) => g.is_focus) ?? null;
+  const otherGoals = monthGoals.filter((g) => !g.is_focus);
+  const monthPhoto = pickForHour((mphotos ?? []) as MonthPhoto[]);
+  const monthLine = focus ? pickForHour(focus.lines) : null;
+  const monthName = new Date(`${today}T12:00:00Z`).toLocaleDateString("en-US", { month: "long", timeZone: "UTC" });
+
+  // Private bucket: only what this render shows is signed, good for a day (tabs get left open).
+  const yearGoals = (goals ?? []) as LifeGoal[];
+  const paths = [...(monthPhoto ? [monthPhoto.path] : []), ...yearGoals.flatMap((g) => (g.photo_path ? [g.photo_path] : []))];
+  const { data: signed } = paths.length
+    ? await supabase.storage.from("goal-photos").createSignedUrls(paths, 86400)
+    : { data: null };
+  const urlFor = (path: string) => signed?.find((s) => s.path === path)?.signedUrl || undefined;
+  const monthPhotoUrl = monthPhoto ? urlFor(monthPhoto.path) : undefined;
+
   return (
     <div className="wrap">
       <div className="top">
@@ -91,6 +111,34 @@ export default async function HomePage() {
           <p className="hero-sub">{closed === 3 ? "All three rings closed. That is the day." : "Close all three rings and the day is a brick laid."}</p>
         </div>
         {toRace != null && toRace >= 0 && <div className="hero-note">{toRace} days to Maine</div>}
+      </section>
+
+      <section className="month-card area-life">
+        <header className="area-head">
+          <span className="area-name">This month · {monthName}</span>
+          <Link href="/goals" className="area-count">{monthGoals.length ? "Edit month" : "Set this month's goals"}</Link>
+        </header>
+        {monthGoals.length > 0 || monthPhotoUrl ? (
+          <div className="month-body">
+            {(focus || monthPhotoUrl) && (
+              <div className={`month-photo${monthPhotoUrl ? "" : " bare"}`}>
+                {/* eslint-disable-next-line @next/next/no-img-element -- signed, short-lived storage URL; next/image would need remotePatterns and re-optimise private files */}
+                {monthPhotoUrl && <img src={monthPhotoUrl} alt="" />}
+                {focus && (
+                  <div className="month-cap">
+                    <div className="month-kicker">Focus</div>
+                    <div className="month-focus">{focus.text}</div>
+                    {monthLine && <div className="month-line">{monthLine}</div>}
+                  </div>
+                )}
+              </div>
+            )}
+            <div className="month-list">
+              {!focus && monthGoals.length > 0 && <p className="area-empty"><Link href="/goals">Pick a focus</Link> to put it over the photo.</p>}
+              {otherGoals.map((g) => <CheckItem key={g.id} area="life" title={g.text} done={g.done} act={{ kind: "monthly", id: g.id }} />)}
+            </div>
+          </div>
+        ) : null}
       </section>
 
       <div className="area-grid">
