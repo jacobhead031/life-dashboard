@@ -154,6 +154,16 @@ tri_checkin (+): crowd int 1-5 (pool crowd on swim days)
 - **`/stats` tab** (`app/stats/`): headline numbers, 12-week time/load/mileage from `tri_activity`, bests, VO2 max/RHR/HRV/weight trends from `health_day`. Backfill history with `~/health-coach/tri_checkin.py backfill 365` once Garmin data is in Intervals.
 - **`/coach` tab** (`app/coach/`): three lanes. Train = today's sessions as a name you click to open (`sessionName` in `lib/lifts.ts` turns "Strength B — upper 2: …" into "Upper B"; lifts show a set table with last time and today's suggestion) plus the week strip. Fuel = calorie ring against `tri_profile.kcal_target` (set under Log food), protein and carbs rings against the day's `health_day` targets, fat has no target. Recover = latest recovery reading (WHOOP can lag), fitness/fatigue, check-in with push-to-talk (Web Speech API, no key). Season and gear fold away below. Skipped deletes the Intervals event and Move re-dates it (`lib/intervals.ts`, needs `INTERVALS_API_KEY` + `INTERVALS_ATHLETE_ID` in Vercel; without them the tab is DB-only and says so). A move sets `adjusted_reason = "moved from …"`, which the Sunday rebuild respects. PWA: `app/manifest.ts` starts on `/coach`; `proxy.ts` lets `manifest.webmanifest` through.
 
+### `monthly_goal` (+ `month_photo`) — vision board on Today
+```sql
+monthly_goal: id, user_id, text, month text (YYYY-MM), done, origin_month, is_focus boolean, lines text[], created_at, updated_at
+month_photo: id, user_id, month text (YYYY-MM), path text, created_at
+```
+- **Month card** (under the rings): the one `is_focus` goal of the month over one `month_photo`, with one of its `lines`. Photo and line are picked by clock hour (`pickForHour` in `lib/life.ts`) at render, so they change on the next load after the hour. The month's other goals are a checklist (`CheckItem` act `monthly`).
+- One focus per user and month (partial unique index); `setMonthFocus` clears the month before setting. Photos belong to the month, lines to the focus goal. `carryOverGoals` copies neither `is_focus` nor `lines`.
+- Photos are uploaded on `/goals` (linked from the month card, not in the nav) to the private `goal-photos` bucket at `<user_id>/month-<YYYY-MM>/<ts>-<filename>`. Today signs only the photo it shows.
+- **Year collage** (bottom of Today): one tile per `life_goal` with `active = true`, done ones included, with the usual cover precedence and a tracker from `goalProgress` in `lib/life.ts` (done goals read "Done ✓"). A tile links to `/life?goal=<slug>`, which opens that goal's dialog.
+
 ### Brick: Today, rings, areas (redesign, Dec 2026)
 - The app is called **Brick**. Four areas plus Career in the nav (`components/TabNav.tsx`): Today, Body (`/coach`), Work (`/area/work` + School, Projects), Career (`/career`, its own top tab on trial since Dec 20, 2026; shares Work's colour via `.area-career`), Life (`/area/life` + Goals, Dates, Coffee, Budget). Each area has a colour token (`--body`, `--work`, `--life`); `.g-body|work|life` sets `--tint`.
 - **Light / dark:** `<html data-theme>` from the `theme` cookie (read in `app/layout.tsx`, written by `components/ThemeToggle.tsx`). All colours are tokens in `globals.css`; `[data-theme="light"]` overrides them. Dark draws full rings over a dusk scene, light draws arcs over a sunrise (`components/Rings.tsx`, `.only-dark` / `.only-light`).
@@ -163,7 +173,7 @@ tri_checkin (+): crowd int 1-5 (pool crowd on swim days)
 - Today and the Work overview tick things through `components/CheckItem.tsx`, which calls the same server actions as the full pages, then `router.refresh()`.
 - `/area/life` is the one calendar: undone `school_item.due_on`, learning step `due`, `career_contact.next_followup`, key/test/race `tri_session`, birthdays. Date ideas are deliberately not on it (they are ideas, not plans).
 - The old home cards, `HomeGrid` and `SchoolBanner` were deleted Dec 17, 2026 (`user_settings.home_order` is an unused column now).
-- **One format everywhere:** `.life` (goals, dates, coffee) reads the app tokens instead of its old brown theme; goal photo cards alone keep fixed light-on-dark colours. Labels are sentence case (no uppercase, no wide tracking). `--accent` is the open area's colour (`.wrap:has(.tab-link.area-*.active)`) and fills primary buttons and progress bars. No gradients on chrome, no emoji as icons. Habits, monthly goals, targets, weekly goals and ideas pages still exist by URL but nothing links to them.
+- **One format everywhere:** `.life` (goals, dates, coffee) reads the app tokens instead of its old brown theme; goal photo cards alone keep fixed light-on-dark colours. Labels are sentence case (no uppercase, no wide tracking). `--accent` is the open area's colour (`.wrap:has(.tab-link.area-*.active)`) and fills primary buttons and progress bars. No gradients on chrome, no emoji as icons. Habits, targets, weekly goals and ideas pages still exist by URL but nothing links to them; monthly goals (`/goals`) is linked from the month card on Today.
 
 ## Key rules
 
