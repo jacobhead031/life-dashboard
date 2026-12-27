@@ -2632,9 +2632,10 @@ a.area-name:hover { color: var(--tint, var(--text)); }
 .year-tile[data-cat="Mind"]      { background-color: #23452F; }
 .year-tile:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 .year-cap { width: 100%; padding: 10px 12px; background: rgba(12,16,23,.78); color: #F1EEE6; }
-.year-title { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.year-title { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .year-track { font-family: var(--font-mono), monospace; font-size: 12px; color: #E4E6EB; }
 .year-track.done { color: #6FD68A; }
+.year-track.done::after { content: " ✓"; }
 .year-bar { height: 4px; border-radius: 2px; background: rgba(255,255,255,.2); margin-top: 6px; }
 .year-bar i { display: block; height: 4px; border-radius: 2px; background: #6FD68A; }
 /* The first goal is the big tile once there is room for two columns beside it. */
@@ -2642,5 +2643,6 @@ a.area-name:hover { color: var(--tint, var(--text)); }
   .year-tile:first-child { grid-column: span 2; grid-row: span 2; }
   .year-tile:first-child .year-title { font-family: var(--font-head), serif; font-size: 26px; font-weight: 400; }
 }
+.year-tile:only-child { grid-column: 1 / -1; grid-row: auto; }
 /* Phones: 170px columns would leave one per row at 390px. */
 @media (max-width: 520px) { .year-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
