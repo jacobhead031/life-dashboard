@@ -10,7 +10,7 @@ import { CheckItem } from "@/components/CheckItem";
 import { MiniRings, Scene } from "@/components/Rings";
 import { closedCount, ringsForDay, workOn, workThings, type RingData } from "@/lib/rings";
 import { todayWorkRows, type SchoolRow } from "@/lib/work";
-import { moveGoalForDay, pickForHour } from "@/lib/life";
+import { goalProgress, moveGoalForDay, pickForHour } from "@/lib/life";
 import type { CareerTodo, LearningTrack, LifeGoal, MonthlyGoal, MonthPhoto, TriSession } from "@/lib/types";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -202,6 +202,36 @@ export default async function HomePage() {
           ))}
         </div>
       </section>
+
+      {yearGoals.length > 0 && (
+        <section className="year-card">
+          <header className="area-head">
+            <span className="area-name">This year</span>
+            <Link href="/life" className="area-count">Choose goals</Link>
+          </header>
+          <div className="year-grid">
+            {yearGoals.map((g) => {
+              const img = (g.photo_path ? urlFor(g.photo_path) : undefined) ?? g.cover_url ?? undefined;
+              const p = goalProgress(g, today);
+              return (
+                <Link
+                  key={g.id}
+                  href={`/life?goal=${encodeURIComponent(g.slug)}`}
+                  className="year-tile"
+                  data-cat={g.category}
+                  style={img ? { backgroundImage: `url(${JSON.stringify(img)})` } : undefined}
+                >
+                  <div className="year-cap">
+                    <div className="year-title">{g.title}</div>
+                    {p && <div className={`year-track${g.status === "done" ? " done" : ""}`}>{p.label}</div>}
+                    {p?.pct != null && <div className="year-bar"><i style={{ width: `${p.pct}%` }} /></div>}
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      )}
     </div>
   );
 }
