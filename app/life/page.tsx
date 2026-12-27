@@ -8,10 +8,11 @@ import { todayStr } from "@/lib/utils";
 import type { LifeGoal, LifeMedia } from "@/lib/types";
 import { LifeContent } from "./LifeContent";
 
-export default async function LifePage() {
+export default async function LifePage({ searchParams }: { searchParams: Promise<{ goal?: string }> }) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
+  const { goal: openSlug } = await searchParams;
 
   const [{ data: goals }, { data: entries }, { data: media }] = await Promise.all([
     supabase.from("life_goal").select("*").order("position"),
@@ -44,6 +45,7 @@ export default async function LifePage() {
         entries={entries ?? []}
         canFetchCovers={hasUnsplash()}
         todayStr={todayStr()}
+        openGoalId={openSlug ? ((goals ?? []) as LifeGoal[]).find((g) => g.slug === openSlug)?.id : undefined}
       />
     </div>
   );

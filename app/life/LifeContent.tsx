@@ -46,17 +46,19 @@ export function LifeContent({
   media,
   canFetchCovers,
   todayStr: today,
+  openGoalId,
 }: {
   goals: Goal[];
   entries: LifeCounterEntry[];
   media: Media[];
   canFetchCovers: boolean;
   todayStr: string;
+  openGoalId?: string; // from /life?goal=<slug>: that goal's dialog opens on arrival
 }) {
   const [isPending, startTransition] = useTransition();
   const [goals, patch] = useOptimistic(serverGoals, (list, p: Patch) => list.map((g) => (g.id === p.id ? { ...g, ...p } : g)));
   const [filter, setFilter] = useState<Filter>("all");
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(openGoalId ?? null);
   const [openCounter, setOpenCounter] = useState<string | null>(null);
   const [showAdd, setShowAdd] = useState(false);
   const [albumId, setAlbumId] = useState<string | null>(null);
