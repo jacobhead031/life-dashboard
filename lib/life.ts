@@ -34,3 +34,31 @@ export function tickNextStep(steps: LifeStep[], today: string): LifeStep[] {
   const i = steps.findIndex((s) => !s.done);
   return i < 0 ? steps : steps.map((s, j) => (j === i ? { ...s, done: true, doneDate: today } : s));
 }
+
+/** One item per clock hour, in list order, wrapping. The month photo on Today. */
+export function pickForHour<T>(list: readonly T[], now: number = Date.now()): T | null {
+  if (!list.length) return null;
+  return list[Math.floor(now / 3_600_000) % list.length];
+}
+
+type Tracked = Pick<LifeGoal, "type" | "status" | "steps" | "count_current" | "season_target" | "lifetime_target" | "target_date">;
+
+/** The tracker on a year-collage tile. pct draws the bar; null = text only; no tracker = null. */
+export function goalProgress(g: Tracked, today: string): { label: string; pct: number | null } | null {
+  if (g.status === "done") return { label: "Done", pct: null };
+  if (g.type === "count") {
+    const target = g.season_target ?? g.lifetime_target;
+    if (!target) return { label: `${g.count_current} so far`, pct: null };
+    return { label: `${g.count_current} of ${target}`, pct: Math.min(100, Math.round((g.count_current / target) * 100)) };
+  }
+  if (g.type === "ladder" && g.steps.length) {
+    const done = g.steps.filter((s) => s.done).length;
+    return { label: `${done} of ${g.steps.length} steps`, pct: Math.round((done / g.steps.length) * 100) };
+  }
+  if (g.type === "countdown" && g.target_date) {
+    const days = Math.round((Date.parse(g.target_date) - Date.parse(today)) / 86_400_000);
+    if (days < 0) return null;
+    return { label: days === 0 ? "Today" : `${days} ${days === 1 ? "day" : "days"} to go`, pct: null };
+  }
+  return null;
+}
