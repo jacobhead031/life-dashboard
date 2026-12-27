@@ -87,9 +87,10 @@ export default async function HomePage() {
   // Private bucket: only what this render shows is signed, good for a day (tabs get left open).
   const yearGoals = (goals ?? []) as LifeGoal[];
   const paths = [...(monthPhoto ? [monthPhoto.path] : []), ...yearGoals.flatMap((g) => (g.photo_path ? [g.photo_path] : []))];
-  const { data: signed } = paths.length
+  const { data: signed, error: signError } = paths.length
     ? await supabase.storage.from("goal-photos").createSignedUrls(paths, 86400)
-    : { data: null };
+    : { data: null, error: null };
+  if (signError) console.error("goal-photos signing failed:", signError.message);
   const urlFor = (path: string) => signed?.find((s) => s.path === path)?.signedUrl || undefined;
   const monthPhotoUrl = monthPhoto ? urlFor(monthPhoto.path) : undefined;
 
@@ -133,10 +134,12 @@ export default async function HomePage() {
                 )}
               </div>
             )}
-            <div className="month-list">
-              {!focus && monthGoals.length > 0 && <p className="area-empty"><Link href="/goals">Pick a focus</Link> to put it over the photo.</p>}
-              {otherGoals.map((g) => <CheckItem key={g.id} area="life" title={g.text} done={g.done} act={{ kind: "monthly", id: g.id }} />)}
-            </div>
+            {(otherGoals.length > 0 || (!focus && monthGoals.length > 0)) && (
+              <div className="month-list">
+                {!focus && monthGoals.length > 0 && <p className="area-empty"><Link href="/goals">Pick a focus</Link> to put it over the photo.</p>}
+                {otherGoals.map((g) => <CheckItem key={g.id} area="life" title={g.text} done={g.done} act={{ kind: "monthly", id: g.id }} />)}
+              </div>
+            )}
           </div>
         ) : null}
       </section>
