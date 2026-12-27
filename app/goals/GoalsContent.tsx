@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, useOptimistic, useTransition } from "react";
-import { addGoal, deleteGoal, toggleGoal, carryOverGoals } from "@/app/actions";
-import type { MonthlyGoal } from "@/lib/types";
+import { addGoal, deleteGoal, toggleGoal, carryOverGoals, setMonthFocus } from "@/app/actions";
+import type { MonthlyGoal, MonthPhoto } from "@/lib/types";
+import { MonthBoard } from "./MonthBoard";
 
 const MONTH_NAMES = [
   "January","February","March","April","May","June",
@@ -19,11 +20,13 @@ function GoalRow({
   currentMonth,
   onToggle,
   onDelete,
+  onFocus,
 }: {
   goal: MonthlyGoal;
   currentMonth: string;
   onToggle: (id: string, done: boolean) => void;
   onDelete: (id: string) => void;
+  onFocus: (id: string, on: boolean) => void;
 }) {
   const isCurrentMonth = goal.month === currentMonth;
   const isCarryOver = goal.origin_month !== goal.month;
@@ -53,17 +56,33 @@ function GoalRow({
         </span>
       )}
       {isCurrentMonth && (
-        <button
-          className="d-btn danger"
-          style={{ marginLeft: "auto", padding: "2px 8px" }}
-          onClick={(e) => {
-            e.stopPropagation();
-            onDelete(goal.id);
-          }}
-          aria-label="Delete goal"
-        >
-          ✕
-        </button>
+        <span style={{ marginLeft: "auto", display: "inline-flex", gap: 6 }}>
+          <button
+            className={`d-btn month-star${goal.is_focus ? " on" : ""}`}
+            style={{ padding: "2px 8px" }}
+            onClick={(e) => {
+              e.stopPropagation();
+              onFocus(goal.id, !goal.is_focus);
+            }}
+            aria-pressed={goal.is_focus}
+            aria-label={goal.is_focus ? "Remove as this month's focus" : "Make this month's focus"}
+          >
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden>
+              <path d="M8 1.6l1.9 4 4.4.6-3.2 3 .8 4.4L8 11.5l-3.9 2.1.8-4.4-3.2-3 4.4-.6z" fill={goal.is_focus ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
+            </svg>
+          </button>
+          <button
+            className="d-btn danger"
+            style={{ padding: "2px 8px" }}
+            onClick={(e) => {
+              e.stopPropagation();
+              onDelete(goal.id);
+            }}
+            aria-label="Delete goal"
+          >
+            ✕
+          </button>
+        </span>
       )}
     </div>
   );
@@ -72,9 +91,11 @@ function GoalRow({
 export function GoalsContent({
   goals,
   currentMonth,
+  photos,
 }: {
   goals: MonthlyGoal[];
   currentMonth: string;
+  photos: (MonthPhoto & { url?: string })[];
 }) {
   const [, startTransition] = useTransition();
   const [isCarrying, startCarry] = useTransition();
@@ -112,6 +133,10 @@ export function GoalsContent({
       applyOptimistic({ type: "delete", id });
       await deleteGoal(id);
     });
+  }
+
+  function handleFocus(id: string, on: boolean) {
+    startTransition(async () => { await setMonthFocus(id, on); });
   }
 
   async function handleAdd() {
@@ -201,6 +226,7 @@ export function GoalsContent({
               currentMonth={currentMonth}
               onToggle={handleToggle}
               onDelete={handleDelete}
+              onFocus={handleFocus}
             />
           ))
         )}
@@ -222,6 +248,7 @@ export function GoalsContent({
             Add
           </button>
         </div>
+        <MonthBoard month={currentMonth} focus={currentGoals.find((g) => g.is_focus) ?? null} photos={photos} />
       </div>
 
       {/* Past months */}
@@ -262,6 +289,7 @@ export function GoalsContent({
                     currentMonth={currentMonth}
                     onToggle={handleToggle}
                     onDelete={handleDelete}
+                    onFocus={handleFocus}
                   />
                 ))}
               </div>

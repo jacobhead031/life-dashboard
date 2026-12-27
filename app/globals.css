@@ -2594,3 +2594,13 @@ a.area-name:hover { color: var(--tint, var(--text)); }
 .fold > summary { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 16px; font-weight: 600; }
 .fold > summary span { font-family: var(--font-mono), monospace; font-size: 13px; font-weight: 400; color: var(--muted); }
 .fold[open] > summary { margin-bottom: 16px; }
+
+/* ─── Vision board: month setup on /goals ────────────────────── */
+.month-board { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 16px; }
+.month-lines { display: flex; flex-direction: column; gap: 8px; }
+.month-lines textarea { width: 100%; background: var(--card-hi); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font: inherit; font-size: 14px; color: var(--text); resize: vertical; }
+.month-hint { font-size: 14px; color: var(--muted); margin: 8px 0; }
+.month-thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; margin: 10px 0 12px; }
+.month-thumb { display: flex; flex-direction: column; gap: 6px; }
+.month-thumb img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; display: block; }
+.month-star.on { color: var(--life); }
