@@ -5,8 +5,18 @@ export type MonthlyGoal = {
   month: string; // YYYY-MM
   done: boolean;
   origin_month: string; // YYYY-MM — same as month unless carried over
+  is_focus: boolean; // the month's one focus; shown over the photo on Today
+  lines: string[]; // short lines that rotate with the photo (prompts, things to try)
   created_at: string;
   updated_at: string;
+};
+
+export type MonthPhoto = {
+  id: string;
+  user_id: string;
+  month: string; // YYYY-MM
+  path: string; // goal-photos bucket: <user_id>/month-<YYYY-MM>/<ts>-<filename>
+  created_at: string;
 };
 
 export type Target = {
