@@ -35,10 +35,11 @@ export function tickNextStep(steps: LifeStep[], today: string): LifeStep[] {
   return i < 0 ? steps : steps.map((s, j) => (j === i ? { ...s, done: true, doneDate: today } : s));
 }
 
-/** One item per clock hour, in list order, wrapping. The month photo on Today. */
+/** One item per clock hour, in list order, wrapping; shifted by one each day so the same hour shows a different item tomorrow. The month photo on Today. */
 export function pickForHour<T>(list: readonly T[], now: number = Date.now()): T | null {
   if (!list.length) return null;
-  return list[Math.floor(now / 3_600_000) % list.length];
+  const hour = Math.floor(now / 3_600_000);
+  return list[(Math.floor(hour / 24) + (hour % 24)) % list.length];
 }
 
 type Tracked = Pick<LifeGoal, "type" | "status" | "steps" | "count_current" | "season_target" | "lifetime_target" | "target_date">;

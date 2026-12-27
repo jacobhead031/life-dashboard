@@ -2606,10 +2606,10 @@ a.area-name:hover { color: var(--tint, var(--text)); }
 .month-star.on { color: var(--life); }
 
 /* ─── Vision board: month card and year collage on Today ─────── */
-.month-card, .year-card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px 24px; min-width: 0; }
-.month-card { margin-bottom: 24px; }
+.month-focus-card, .year-card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px 24px; min-width: 0; }
+.month-focus-card { margin-bottom: 24px; }
 .year-card { margin-top: 24px; }
-.month-card a.area-count, .year-card a.area-count { text-decoration: underline; text-underline-offset: 3px; }
+.month-focus-card a.area-count, .year-card a.area-count { text-decoration: underline; text-underline-offset: 3px; }
 .month-body { display: flex; flex-wrap: wrap; gap: 24px; }
 /* Text over a photo keeps fixed light-on-dark colours in both themes. */
 .month-photo { position: relative; flex: 999 1 420px; min-width: 0; min-height: 300px; border-radius: 14px; overflow: hidden; display: flex; align-items: flex-end; background: #1B2740; }

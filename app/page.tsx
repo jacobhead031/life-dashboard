@@ -114,7 +114,7 @@ export default async function HomePage() {
         {toRace != null && toRace >= 0 && <div className="hero-note">{toRace} days to Maine</div>}
       </section>
 
-      <section className="month-card area-life">
+      <section className="month-focus-card area-life">
         <header className="area-head">
           <span className="area-name">This month · {monthName}</span>
           <Link href="/goals" className="area-count">{monthGoals.length ? "Edit month" : "Set this month's goals"}</Link>

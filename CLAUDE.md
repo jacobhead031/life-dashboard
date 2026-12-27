@@ -76,7 +76,7 @@ life_move_log: id, user_id, goal_id uuid (fk life_goal, cascade), move text, don
 journal_log: user_id, date (pk on both);  user_settings.journal_start date
 ```
 - The life list lives at **`/life`** (tab label "Goals"). `/goals` is still Monthly goals.
-- `active` (shows on the home "this year" card) and `status` are independent; the home card shows `active` goals whose status isn't `done`.
+- `active` puts a goal on Today's year collage, done or not; `status` is independent. "Today's move" still skips done goals.
 - "Today's move" is the `next_move` of one active goal, rotated by date (`moveGoalForDay` in `lib/life.ts`). Done writes a `life_move_log` row and clears `next_move`.
 - **Countries** count distinct countries, not rows: `countryKey` in `lib/countries.ts` folds repeat trips and spellings ("USA" = "United States"). Its counter opens the map (`app/life/CountriesMap.tsx`, d3-geo on canvas, lazy-loaded); an entry lights up when its name matches a map country.
 - Other counter totals are row counts; targets and the season window are constants in `lib/life.ts`. `count_current` is one number shown against both targets, so rolling the season over does not reset it.
@@ -159,7 +159,7 @@ tri_checkin (+): crowd int 1-5 (pool crowd on swim days)
 monthly_goal: id, user_id, text, month text (YYYY-MM), done, origin_month, is_focus boolean, lines text[], created_at, updated_at
 month_photo: id, user_id, month text (YYYY-MM), path text, created_at
 ```
-- **Month card** (under the rings): the one `is_focus` goal of the month over one `month_photo`, with one of its `lines`. Photo and line are picked by clock hour (`pickForHour` in `lib/life.ts`) at render, so they change on the next load after the hour. The month's other goals are a checklist (`CheckItem` act `monthly`).
+- **Month card** (under the rings): the one `is_focus` goal of the month over one `month_photo`, with one of its `lines`. Photo and line are picked by clock hour, shifted by one each day (`pickForHour` in `lib/life.ts`), at render: they change on the next load after the hour, and the same hour tomorrow shows a different one. The month's other goals are a checklist (`CheckItem` act `monthly`).
 - One focus per user and month (partial unique index); `setMonthFocus` clears the month before setting. Photos belong to the month, lines to the focus goal. `carryOverGoals` copies neither `is_focus` nor `lines`.
 - Photos are uploaded on `/goals` (linked from the month card, not in the nav) to the private `goal-photos` bucket at `<user_id>/month-<YYYY-MM>/<ts>-<filename>`. Today signs only the photo it shows.
 - **Year collage** (bottom of Today): one tile per `life_goal` with `active = true`, done ones included, with the usual cover precedence and a tracker from `goalProgress` in `lib/life.ts` (done goals read "Done ✓"). A tile links to `/life?goal=<slug>`, which opens that goal's dialog.

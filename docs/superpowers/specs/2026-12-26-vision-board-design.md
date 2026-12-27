@@ -26,7 +26,7 @@ The month card sits under the rings because it changes through the day. The year
 
 One wide card.
 
-- **Photo:** one of the month's photos, picked by `Math.floor(Date.now() / 3_600_000) % photos.length` when the page renders. No client timer and no animation: it changes on the next load after the hour turns.
+- **Photo:** one of the month's photos, picked by `pickForHour` when the page renders: one step per clock hour plus one step per day, so the same hour on consecutive days shows different photos. No client timer and no animation: it changes on the next load after the hour turns.
 - **Over the photo:** the focus goal's text, and one of its lines picked with the same hour index (`% lines.length`). Lines are free text: journaling prompts one month, a chord or song to try the next.
 - **Beside the photo (below it on a phone):** the month's other goals as a checklist, using `CheckItem` with a new act `{ kind: "monthly", id }` that calls the existing monthly-goal toggle action.
 - **Header:** the month name, and a link to `/goals`.
