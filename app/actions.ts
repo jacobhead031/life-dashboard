@@ -142,6 +142,54 @@ export async function deleteGoal(id: string) {
   revalidatePath("/");
 }
 
+// ── Month focus and photos (the month card on Today) ──────────
+
+// One focus per month (unique index): clear the month first, then set this one.
+export async function setMonthFocus(goalId: string, on: boolean) {
+  const { supabase } = await authed();
+  const goal = await ok(supabase.from("monthly_goal").select("month").eq("id", goalId).maybeSingle());
+  if (!goal) throw new Error("Goal not found");
+  await ok(supabase.from("monthly_goal").update({ is_focus: false }).eq("month", goal.month).eq("is_focus", true));
+  if (on) await ok(supabase.from("monthly_goal").update({ is_focus: true }).eq("id", goalId));
+  revalidatePath("/goals");
+  revalidatePath("/");
+}
+
+export async function saveFocusLines(goalId: string, lines: string[]) {
+  const { supabase } = await authed();
+  if (!Array.isArray(lines)) throw new Error("Lines are not valid");
+  const clean = lines.map((l) => (typeof l === "string" ? l.trim() : "")).filter(Boolean);
+  if (clean.length > 40 || clean.some((l) => l.length > 200)) throw new Error("Up to 40 lines of 200 characters each");
+  await ok(supabase.from("monthly_goal").update({ lines: clean }).eq("id", goalId));
+  revalidatePath("/goals");
+  revalidatePath("/");
+}
+
+// The browser uploads to the goal-photos bucket, then records each file here.
+export async function recordMonthPhoto(month: string, path: string) {
+  const { supabase, user } = await authed();
+  fmt(month, MONTH, "Month");
+  // The stored path is later handed to storage.remove — keep it inside this month's folder.
+  if (typeof path !== "string" || !path.startsWith(`${user.id}/month-${month}/`) || path.split("/").includes("..") || path.length > 1000) {
+    throw new Error("Invalid file path");
+  }
+  await ok(supabase.from("month_photo").insert({ user_id: user.id, month, path }));
+  revalidatePath("/goals");
+  revalidatePath("/");
+}
+
+export async function deleteMonthPhoto(id: string) {
+  const { supabase } = await authed();
+  const photo = await ok(supabase.from("month_photo").select("path").eq("id", id).maybeSingle());
+  if (photo) {
+    // Object first: a failure here leaves the row, so the file stays visible and retryable.
+    await ok(supabase.storage.from("goal-photos").remove([photo.path]));
+    await ok(supabase.from("month_photo").delete().eq("id", id));
+  }
+  revalidatePath("/goals");
+  revalidatePath("/");
+}
+
 // ── Sunrise & sunset ──────────────────────────────────────────
 
 export async function setSunriseSunset(
