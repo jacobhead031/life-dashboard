@@ -1020,6 +1020,13 @@ async function syncGoalCount(supabase: Awaited<ReturnType<typeof authed>>["supab
   }).eq("id", goalId));
 }
 
+// A money goal's running total (its target is lifetime_target).
+export async function setGoalAmount(id: string, amount: number) {
+  const { supabase } = await authed();
+  await ok(supabase.from("life_goal").update({ count_current: Math.round(num(amount, "Amount", 0)) }).eq("id", id));
+  revalidateLife();
+}
+
 // The goal's own album and every item's album go first (storage doesn't cascade); the rows then cascade.
 export async function deleteLifeGoal(id: string) {
   const { supabase } = await authed();

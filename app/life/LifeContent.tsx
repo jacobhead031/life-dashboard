@@ -18,6 +18,7 @@ import {
   recordLifeMedia,
   saveEntryNotes,
   saveLifeGoal,
+  setGoalAmount,
   setEntryMonth,
   setLifeGoalDone,
   setLifeGoalPhoto,
@@ -625,6 +626,25 @@ function GoalDetail({
           </div>
         </div>
 
+        {g.lifetime_target != null ? (
+          <div>
+            <div className="gd-sec"><h3>Progress</h3><span>{goalProgress(g, today)?.pct ?? 0}%</span></div>
+            <div className="amount-now">{goalProgress(g, today)?.label}</div>
+            <div className="amount-bar"><i style={{ width: `${goalProgress(g, today)?.pct ?? 0}%` }} /></div>
+            <form
+              className="quick-add-row"
+              onSubmit={(ev) => {
+                ev.preventDefault();
+                const amount = Number(new FormData(ev.currentTarget).get("amount"));
+                if (!Number.isFinite(amount) || amount < 0) return;
+                update({ id: g.id, count_current: Math.round(amount) }, () => setGoalAmount(g.id, amount));
+              }}
+            >
+              <input className="quick-add-input" name="amount" type="number" min={0} step="any" inputMode="decimal" key={g.count_current} defaultValue={g.count_current} aria-label="Total so far, in dollars" required />
+              <button type="submit" className="d-btn" disabled={busy}>update total</button>
+            </form>
+          </div>
+        ) : (
         <div>
           <div className="gd-sec"><h3>The list</h3><span>{entries.length ? `${doneCount} of ${entries.length}` : "Songs, dishes, milestones"}</span></div>
           {entries.map((e) => {
@@ -664,6 +684,7 @@ function GoalDetail({
             <button type="submit" className="d-btn" disabled={busy}>add</button>
           </form>
         </div>
+        )}
 
         <button type="button" className="d-btn danger" style={{ alignSelf: "flex-start" }} disabled={busy} onClick={remove}>delete goal</button>
       </div>

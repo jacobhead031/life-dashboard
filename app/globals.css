@@ -2696,3 +2696,6 @@ div.goal-pill { padding-right: 6px; gap: 10px; }
 .item-row.done .item-name { color: var(--muted); text-decoration: line-through; }
 .life-dialog .quick-add-row { margin-top: 12px; }
 @media (prefers-reduced-motion: reduce) { .cat-chev, button.year-tile, .cat-head, .goal-pill { transition: none; } }
+.amount-now { font-family: var(--font-head), serif; font-size: 32px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.amount-bar { height: 10px; border-radius: 5px; background: var(--card-hi); margin: 12px 0 4px; overflow: hidden; }
+.amount-bar i { display: block; height: 100%; border-radius: 5px; background: var(--life); transition: width .4s; }

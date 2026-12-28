@@ -32,6 +32,12 @@ type Tracked = Pick<LifeGoal, "type" | "status" | "steps" | "count_current" | "s
 /** The tracker on a year-collage tile. pct draws the bar; null = text only; no tracker = null. */
 export function goalProgress(g: Tracked, today: string): { label: string; pct: number | null } | null {
   if (g.status === "done") return { label: "Done", pct: null };
+  // A money goal: lifetime_target is the amount to reach, count_current what is there now.
+  // ponytail: dollars only, and "has a lifetime_target" is the whole test. Add a unit column if a second kind of amount shows up.
+  if (g.lifetime_target != null) {
+    const money = (n: number) => `$${n.toLocaleString("en-US")}`;
+    return { label: `${money(g.count_current)} of ${money(g.lifetime_target)}`, pct: Math.min(100, Math.round((g.count_current / g.lifetime_target) * 100)) };
+  }
   if (g.type === "count") {
     const target = g.season_target ?? g.lifetime_target;
     if (!target) return { label: `${g.count_current} so far`, pct: null };
