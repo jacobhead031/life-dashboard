@@ -27,16 +27,17 @@ export function pickForHour<T>(list: readonly T[], now: number = Date.now()): T 
   return list[(Math.floor(hour / 24) + (hour % 24)) % list.length];
 }
 
-type Tracked = Pick<LifeGoal, "type" | "status" | "steps" | "count_current" | "season_target" | "lifetime_target" | "target_date">;
+type Tracked = Pick<LifeGoal, "type" | "status" | "steps" | "unit" | "count_current" | "season_target" | "lifetime_target" | "target_date">;
 
 /** The tracker on a year-collage tile. pct draws the bar; null = text only; no tracker = null. */
 export function goalProgress(g: Tracked, today: string): { label: string; pct: number | null } | null {
   if (g.status === "done") return { label: "Done", pct: null };
-  // A money goal: lifetime_target is the amount to reach, count_current what is there now.
-  // ponytail: dollars only, and "has a lifetime_target" is the whole test. Add a unit column if a second kind of amount shows up.
-  if (g.lifetime_target != null) {
-    const money = (n: number) => `$${n.toLocaleString("en-US")}`;
-    return { label: `${money(g.count_current)} of ${money(g.lifetime_target)}`, pct: Math.min(100, Math.round((g.count_current / g.lifetime_target) * 100)) };
+  // An amount goal (unit set): one number filling toward lifetime_target. No target yet = the number alone.
+  if (g.unit) {
+    const amount = (n: number) => (g.unit === "$" ? `$${n.toLocaleString("en-US")}` : `${n.toLocaleString("en-US")}`);
+    const suffix = g.unit === "$" ? "" : ` ${g.unit}`;
+    if (!g.lifetime_target) return { label: `${amount(g.count_current)}${suffix}`, pct: null };
+    return { label: `${amount(g.count_current)} of ${amount(g.lifetime_target)}${suffix}`, pct: Math.min(100, Math.round((g.count_current / g.lifetime_target) * 100)) };
   }
   if (g.type === "count") {
     const target = g.season_target ?? g.lifetime_target;

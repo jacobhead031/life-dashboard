@@ -564,6 +564,7 @@ function GoalDetail({
   const done = g.status === "done";
   const months = monthOptions(today);
   const doneCount = entries.filter((e) => e.done).length;
+  const progress = goalProgress(g, today);
 
   // A new cover is one more photo on the vision board, marked as the cover.
   async function changeCover(file?: File) {
@@ -626,22 +627,32 @@ function GoalDetail({
           </div>
         </div>
 
-        {g.lifetime_target != null ? (
+        {g.unit ? (
           <div>
-            <div className="gd-sec"><h3>Progress</h3><span>{goalProgress(g, today)?.pct ?? 0}%</span></div>
-            <div className="amount-now">{goalProgress(g, today)?.label}</div>
-            <div className="amount-bar"><i style={{ width: `${goalProgress(g, today)?.pct ?? 0}%` }} /></div>
+            <div className="gd-sec"><h3>Progress</h3><span>{progress?.pct != null ? `${progress.pct}%` : "Set a goal to see the bar fill"}</span></div>
+            <div className="amount-now">{progress?.label}</div>
+            <div className="amount-bar"><i style={{ width: `${progress?.pct ?? 0}%` }} /></div>
             <form
-              className="quick-add-row"
+              className="d-form-row"
+              style={{ alignItems: "flex-end", marginTop: 12, marginBottom: 0 }}
               onSubmit={(ev) => {
                 ev.preventDefault();
-                const amount = Number(new FormData(ev.currentTarget).get("amount"));
-                if (!Number.isFinite(amount) || amount < 0) return;
-                update({ id: g.id, count_current: Math.round(amount) }, () => setGoalAmount(g.id, amount));
+                const f = new FormData(ev.currentTarget);
+                const now = Number(f.get("now"));
+                const goal = String(f.get("goal") ?? "").trim() === "" ? null : Number(f.get("goal"));
+                if (!Number.isFinite(now) || now < 0 || (goal !== null && !(goal >= 1))) return;
+                update({ id: g.id, count_current: Math.round(now), lifetime_target: goal === null ? null : Math.round(goal) }, () => setGoalAmount(g.id, now, goal));
               }}
             >
-              <input className="quick-add-input" name="amount" type="number" min={0} step="any" inputMode="decimal" key={g.count_current} defaultValue={g.count_current} aria-label="Total so far, in dollars" required />
-              <button type="submit" className="d-btn" disabled={busy}>update total</button>
+              <div className="d-field">
+                <label htmlFor="amount-now">Now ({g.unit})</label>
+                <input id="amount-now" name="now" type="number" min={0} step="any" inputMode="decimal" key={g.count_current} defaultValue={g.count_current} required />
+              </div>
+              <div className="d-field">
+                <label htmlFor="amount-goal">Goal ({g.unit})</label>
+                <input id="amount-goal" name="goal" type="number" min={1} step="any" inputMode="decimal" key={g.lifetime_target ?? "none"} defaultValue={g.lifetime_target ?? ""} />
+              </div>
+              <button type="submit" className="btn" disabled={busy}>Update</button>
             </form>
           </div>
         ) : (

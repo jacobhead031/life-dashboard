@@ -252,6 +252,7 @@ export type LifeGoal = {
   next_move: string | null;
   target_date: string | null; // YYYY-MM-DD
   steps: LifeStep[];
+  unit: "$" | "lb" | null; // set = an amount goal: count_current fills toward lifetime_target, no list
   count_current: number;
   season_target: number | null;
   lifetime_target: number | null;
