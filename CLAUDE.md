@@ -71,19 +71,21 @@ life_goal: id uuid, user_id uuid, slug text (unique per user), title text, emoji
   count_current int, season_target int, lifetime_target int, requires text[] (slugs),
   image_query text, cover_url text, cover_credit text, photo_path text, completed_on date,
   notes text, position double precision, created_at timestamptz
-life_counter_entry: id, user_id, counter text (countries|continents|wonders|concerts), name text, happened_on date, notes text (recipe / review, edited in the entry's album)
+life_counter_entry: id, user_id, counter text (countries|continents|wonders|concerts) or goal_id, name text, happened_on date, month text (YYYY-MM, goal items), done boolean (goal items), notes text (recipe / review, edited in the entry's album)
 life_move_log: id, user_id, goal_id uuid (fk life_goal, cascade), move text, done_on date
 journal_log: user_id, date (pk on both);  user_settings.journal_start date
 ```
 - The life list lives at **`/life`** (tab label "Goals"). `/goals` is still Monthly goals.
 - `active` puts a goal on Today's year collage, done or not; `status` is independent. "Today's move" still skips done goals.
-- "Today's move" is the `next_move` of one active goal, rotated by date (`moveGoalForDay` in `lib/life.ts`). Done writes a `life_move_log` row and clears `next_move`.
+- **Goals page (Dec 28, 2026 redesign):** month card (a `month_photo` plus every goal item planned for this month), "This year" tiles (`active` goals), the counters, then categories that open into small name tabs. Tidy mode puts "on Today" and delete on every tab. The opened goal shows only: title (click to edit), change cover, On Today, mark done, vision board, the list, delete. `why`, `first_move`, `next_move`, `steps`, `requires`, `emoji`, `target_date`, `cover_url` and `image_query` are no longer read or written by the UI.
+- **A goal's list** (songs, dishes, milestones) is its `life_counter_entry` rows (`goal_id` set): optional `month`, a `done` tick (stamps `happened_on`), and an album that holds the proof (a video of the song, a photo of the dish). `count_current` (done items) and `season_target` (all items) are derived and rewritten by `syncGoalCount` on every list change; never write them on their own. New goals are `type = count`.
+- **Vision board** = the goal's own album (`life_media.goal_id`). Tiles on `/life` and on Today show a different board photo each day (`pickForDay`), falling back to the cover.
+- "Today's move" is one open item planned for this month from an active, unfinished goal, rotated by date (`pickForDay` in `app/page.tsx`). Done writes a `life_move_log` row and does not tick the item.
 - **Countries** count distinct countries, not rows: `countryKey` in `lib/countries.ts` folds repeat trips and spellings ("USA" = "United States"). Its counter opens the map (`app/life/CountriesMap.tsx`, d3-geo on canvas, lazy-loaded); an entry lights up when its name matches a map country.
 - Other counter totals are row counts; targets and the season window are constants in `lib/life.ts`. `count_current` is one number shown against both targets, so rolling the season over does not reset it.
 - Every goal has an album too (`life_media.goal_id`; exactly one of `entry_id` / `goal_id` is set). `photo_path` is the cover and must be the path of an image in that goal's album: the first photo uploaded sets it, "make cover" changes it, and deleting the cover image hands it to the next one. A card with its own photo is shown unblurred even before it's done.
-- Cover precedence: `photo_path` (private `goal-photos` bucket, `<user_id>/<goal_id>/<ts>-<filename>`, signed per render) > `cover_url` > the category gradient in CSS. `fillCovers` fills `cover_url` from Unsplash when `UNSPLASH_ACCESS_KEY` is set.
-- Seed: `lib/life-goals.json` via `seedLifeGoals` (skips slugs that already exist).
-- **Albums:** a `life_counter_entry` belongs to a counter (`counter` set) or to a count goal (`goal_id` set, e.g. a song), never both. `life_media` (`entry_id`, `path`, `kind` image|video) holds its photos and videos in the `goal-photos` bucket at `<user_id>/<entry_id>/<ts>-<filename>`. Adding a goal entry bumps `count_current`; deleting one drops it. `deleteCounterEntry` removes the album's storage objects first (storage doesn't cascade).
+- Cover precedence: `photo_path` (private `goal-photos` bucket, `<user_id>/<goal_id>/<ts>-<filename>`, signed per render) > `cover_url` > the category gradient in CSS. The Unsplash cover fetch and the JSON seed were removed with the redesign.
+- **Albums:** a `life_counter_entry` belongs to a counter (`counter` set) or to a count goal (`goal_id` set, e.g. a song), never both. `life_media` (`entry_id`, `path`, `kind` image|video) holds its photos and videos in the `goal-photos` bucket at `<user_id>/<entry_id>/<ts>-<filename>`. `deleteCounterEntry` and `deleteLifeGoal` remove the albums' storage objects first (storage doesn't cascade).
 
 ### `date_idea` (+ `date_score`, `date_media`) — Dates (`/dates`)
 ```sql

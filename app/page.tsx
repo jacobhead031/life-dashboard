@@ -10,7 +10,7 @@ import { CheckItem } from "@/components/CheckItem";
 import { MiniRings, Scene } from "@/components/Rings";
 import { closedCount, ringsForDay, workOn, workThings, type RingData } from "@/lib/rings";
 import { todayWorkRows, type SchoolRow } from "@/lib/work";
-import { goalProgress, moveGoalForDay, pickForHour } from "@/lib/life";
+import { goalProgress, pickForDay, pickForHour } from "@/lib/life";
 import type { CareerTodo, LearningTrack, LifeGoal, MonthlyGoal, MonthPhoto, TriSession } from "@/lib/types";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -70,7 +70,6 @@ export default async function HomePage() {
   const work = workOn(today, data.work);
   const journaled = data.journal.includes(today);
   const doneMove = (moves ?? []).find((m) => m.done_on === today);
-  const moveGoal = moveGoalForDay((goals ?? []) as LifeGoal[], today);
   const lifeDone = (journaled ? 1 : 0) + (doneMove ? 1 : 0);
 
   const upcoming = getUpcomingBirthday(birthdays ?? [], today);
@@ -84,9 +83,22 @@ export default async function HomePage() {
   const monthLine = focus ? pickForHour(focus.lines) : null;
   const monthName = new Date(`${today}T12:00:00Z`).toLocaleDateString("en-US", { month: "long", timeZone: "UTC" });
 
-  // Private bucket: only what this render shows is signed, good for a day (tabs get left open).
+  // The year goals' lists and vision boards: today's move is one of this month's open items,
+  // and each tile shows a different board photo each day (the cover until there is a board).
   const yearGoals = (goals ?? []) as LifeGoal[];
-  const paths = [...(monthPhoto ? [monthPhoto.path] : []), ...yearGoals.flatMap((g) => (g.photo_path ? [g.photo_path] : []))];
+  const goalIds = yearGoals.map((g) => g.id);
+  const [{ data: monthItems }, { data: boards }] = goalIds.length
+    ? await Promise.all([
+        supabase.from("life_counter_entry").select("id, goal_id, name").in("goal_id", goalIds).eq("month", month).eq("done", false).order("created_at"),
+        supabase.from("life_media").select("goal_id, path").in("goal_id", goalIds).eq("kind", "image").order("created_at"),
+      ])
+    : [{ data: null }, { data: null }];
+  const openGoals = yearGoals.filter((g) => g.status !== "done").map((g) => g.id);
+  const moveItem = pickForDay((monthItems ?? []).filter((e) => openGoals.includes(e.goal_id)), today);
+  const tilePath = (g: LifeGoal) => pickForDay((boards ?? []).filter((b) => b.goal_id === g.id), today)?.path ?? g.photo_path;
+
+  // Private bucket: only what this render shows is signed, good for a day (tabs get left open).
+  const paths = [...(monthPhoto ? [monthPhoto.path] : []), ...yearGoals.flatMap((g) => tilePath(g) ?? [])];
   const { data: signed, error: signError } = paths.length
     ? await supabase.storage.from("goal-photos").createSignedUrls(paths, 86400)
     : { data: null, error: null };
@@ -180,10 +192,10 @@ export default async function HomePage() {
           <CheckItem area="life" title="Journal" meta="Three lines" done={journaled} act={{ kind: "journal", date: today }} />
           {doneMove ? (
             <CheckItem area="life" title={doneMove.move} meta="Today's move" done />
-          ) : moveGoal ? (
-            <CheckItem area="life" title={moveGoal.next_move ?? ""} meta={`Today's move · ${moveGoal.title}`} done={false} act={{ kind: "move", goalId: moveGoal.id }} />
+          ) : moveItem ? (
+            <CheckItem area="life" title={`Work on ${moveItem.name}`} meta={`Today's move · ${yearGoals.find((g) => g.id === moveItem.goal_id)?.title ?? ""}`} done={false} act={{ kind: "move", goalId: moveItem.goal_id, move: moveItem.name }} />
           ) : (
-            <p className="area-empty"><Link href="/life">Give a goal a next move</Link> to have one here.</p>
+            <p className="area-empty"><Link href="/life">Give a goal something for this month</Link> to have a move here.</p>
           )}
         </section>
       </div>
@@ -211,7 +223,8 @@ export default async function HomePage() {
           </header>
           <div className="year-grid">
             {yearGoals.map((g) => {
-              const img = (g.photo_path ? urlFor(g.photo_path) : undefined) ?? g.cover_url ?? undefined;
+              const tile = tilePath(g);
+              const img = (tile ? urlFor(tile) : undefined) ?? g.cover_url ?? undefined;
               const p = goalProgress(g, today);
               return (
                 <Link

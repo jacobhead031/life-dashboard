@@ -4,12 +4,10 @@ import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { HABIT_COLORS, todayStr } from "@/lib/utils";
 import { LIFE_CATEGORIES, LIFE_COUNTERS } from "@/lib/life";
-import { findCover } from "@/lib/unsplash";
-import lifeSeed from "@/lib/life-goals.json";
 import dateSeed from "@/lib/date-ideas.json";
 import careerSeed from "@/lib/career-seed.json";
 import { APP_STATUSES, CONTACT_STAGES } from "@/lib/career";
-import type { CoffeeShop, LifeGoal, LifeStep, TriSessionStatus } from "@/lib/types";
+import type { CoffeeShop, LifeGoal, TriSessionStatus } from "@/lib/types";
 import { cleanHours } from "@/lib/coffee";
 import { deleteEvent, moveEvent } from "@/lib/intervals";
 
@@ -963,42 +961,7 @@ function revalidateLife() {
   revalidatePath("/");
 }
 
-type SeedGoal = {
-  id: string; title: string; emoji: string; category: string; type: string; active: boolean; status: string;
-  why?: string; firstMove?: string; nextMove?: string; targetDate?: string;
-  steps?: LifeStep[]; count?: { current: number; seasonTarget?: number; lifetimeTarget?: number };
-  requires?: string[]; imageQuery?: string;
-};
-
-// First-run import of lib/life-goals.json. Existing slugs are left alone, so re-running never overwrites edits.
-export async function seedLifeGoals() {
-  const { supabase, user } = await authed();
-  const rows = (lifeSeed.goals as SeedGoal[]).map((g, i) => ({
-    user_id: user.id,
-    slug: g.id,
-    title: g.title,
-    emoji: g.emoji,
-    category: g.category,
-    type: g.type,
-    active: g.active,
-    status: g.status,
-    why: g.why ?? null,
-    first_move: g.firstMove ?? null,
-    next_move: g.nextMove ?? null,
-    target_date: g.targetDate ?? null,
-    steps: g.steps ?? [],
-    count_current: g.count?.current ?? 0,
-    season_target: g.count?.seasonTarget ?? null,
-    lifetime_target: g.count?.lifetimeTarget ?? null,
-    requires: g.requires ?? [],
-    image_query: g.imageQuery ?? null,
-    position: i,
-  }));
-  await ok(supabase.from("life_goal").upsert(rows, { onConflict: "user_id,slug", ignoreDuplicates: true }));
-  revalidateLife();
-}
-
-export async function addLifeGoal(title: string, category: string) {
+export async function addLifeGoal(title: string, category: string, active: boolean) {
   const { supabase, user } = await authed();
   if (!(LIFE_CATEGORIES as readonly string[]).includes(category)) throw new Error("Category is not valid");
   const last = await ok(supabase.from("life_goal").select("position").order("position", { ascending: false }).limit(1).maybeSingle());
@@ -1006,8 +969,10 @@ export async function addLifeGoal(title: string, category: string) {
     user_id: user.id,
     slug: crypto.randomUUID(),
     title: str(title, "Title", 200),
-    emoji: "✨",
+    emoji: "",
     category,
+    type: "count", // every goal is a list of items now; the tracker reads "2 of 12"
+    active: active === true,
     position: (last?.position ?? 0) + 1,
   }));
   revalidateLife();
@@ -1046,32 +1011,33 @@ export async function saveLifeGoal(id: string, f: LifeGoalEdit) {
   revalidateLife();
 }
 
-// ponytail: whole-array write, last save wins (same trade as learning_track.steps).
-export async function saveLifeGoalSteps(id: string, list: LifeStep[]) {
+// A goal's tracker is derived from its list: done items of all items. Rewritten on every list change.
+async function syncGoalCount(supabase: Awaited<ReturnType<typeof authed>>["supabase"], goalId: string) {
+  const items = (await ok(supabase.from("life_counter_entry").select("done").eq("goal_id", goalId))) ?? [];
+  await ok(supabase.from("life_goal").update({
+    count_current: items.filter((i) => i.done).length,
+    season_target: items.length || null,
+  }).eq("id", goalId));
+}
+
+// The goal's own album and every item's album go first (storage doesn't cascade); the rows then cascade.
+export async function deleteLifeGoal(id: string) {
   const { supabase } = await authed();
-  if (!Array.isArray(list) || list.length > 50) throw new Error("A goal can have at most 50 steps");
-  const steps = list.map((s) => ({
-    label: str(s.label, "Step", 200),
-    done: s.done === true,
-    ...(s.done === true && s.doneDate ? { doneDate: fmt(s.doneDate, DATE, "Step date") } : {}),
-  }));
-  await ok(supabase.from("life_goal").update({ steps }).eq("id", id));
+  const items = (await ok(supabase.from("life_counter_entry").select("id").eq("goal_id", id))) ?? [];
+  const own = (await ok(supabase.from("life_media").select("path").eq("goal_id", id))) ?? [];
+  const theirs = items.length
+    ? (await ok(supabase.from("life_media").select("path").in("entry_id", items.map((i) => i.id)))) ?? []
+    : [];
+  const paths = [...own, ...theirs].map((m) => m.path);
+  if (paths.length) await ok(supabase.storage.from("goal-photos").remove(paths));
+  await ok(supabase.from("life_goal").delete().eq("id", id));
   revalidateLife();
 }
 
-export async function setLifeCount(id: string, current: number) {
-  const { supabase } = await authed();
-  await ok(supabase.from("life_goal").update({ count_current: Math.round(num(current, "Count", 0)) }).eq("id", id));
-  revalidateLife();
-}
-
-// "Today's move" done: log it and clear it, so the card asks for the next one.
-export async function completeMove(goalId: string) {
+// "Today's move" done: this month's item from one goal was worked on. Logged, which closes half the Life ring.
+export async function completeMove(goalId: string, move: string) {
   const { supabase, user } = await authed();
-  const goal = await ok(supabase.from("life_goal").select("next_move").eq("id", goalId).maybeSingle());
-  if (!goal?.next_move) throw new Error("That goal has no next move to finish");
-  await ok(supabase.from("life_move_log").insert({ user_id: user.id, goal_id: goalId, move: goal.next_move, done_on: todayStr() }));
-  await ok(supabase.from("life_goal").update({ next_move: null }).eq("id", goalId));
+  await ok(supabase.from("life_move_log").insert({ user_id: user.id, goal_id: goalId, move: str(move, "Move", 200), done_on: todayStr() }));
   revalidateLife();
 }
 
@@ -1097,18 +1063,6 @@ export async function setLifeGoalPhoto(id: string, path: string | null) {
   revalidateLife();
 }
 
-// Looks up a stock cover for every goal that has neither a cover nor my own photo.
-// Stops at the first Unsplash error (rate limit is 50/hour on a demo key); covers saved before it stay.
-export async function fillCovers() {
-  const { supabase } = await authed();
-  const goals = await ok(supabase.from("life_goal").select("id, image_query").is("cover_url", null).is("photo_path", null).not("image_query", "is", null).order("position"));
-  for (const g of goals ?? []) {
-    const cover = await findCover(g.image_query);
-    if (cover) await ok(supabase.from("life_goal").update({ cover_url: cover.url, cover_credit: cover.credit }).eq("id", g.id));
-  }
-  revalidateLife();
-}
-
 export async function addCounterEntry(counter: string, name: string, happenedOn: string | null) {
   const { supabase, user } = await authed();
   if (!LIFE_COUNTERS.some((c) => c.key === counter)) throw new Error("Counter is not valid");
@@ -1121,18 +1075,30 @@ export async function addCounterEntry(counter: string, name: string, happenedOn:
   revalidatePath("/life");
 }
 
-// A named item on a count goal (a song, a dish). Adding one counts as +1.
-export async function addGoalEntry(goalId: string, name: string, happenedOn: string | null) {
+// An item on a goal's list (a song, a dish, a milestone), optionally planned for a month.
+export async function addGoalEntry(goalId: string, name: string, month: string | null) {
   const { supabase, user } = await authed();
-  const goal = await ok(supabase.from("life_goal").select("count_current").eq("id", goalId).maybeSingle());
-  if (!goal) throw new Error("Goal not found");
   await ok(supabase.from("life_counter_entry").insert({
     user_id: user.id,
     goal_id: goalId,
     name: str(name, "Name", 200),
-    happened_on: happenedOn ? fmt(happenedOn, DATE, "Date") : null,
+    month: month ? fmt(month, MONTH, "Month") : null,
+    done: false,
   }));
-  await ok(supabase.from("life_goal").update({ count_current: goal.count_current + 1 }).eq("id", goalId));
+  await syncGoalCount(supabase, goalId);
+  revalidateLife();
+}
+
+export async function toggleGoalEntry(id: string, done: boolean) {
+  const { supabase } = await authed();
+  const entry = await ok(supabase.from("life_counter_entry").update({ done: done === true, happened_on: done === true ? todayStr() : null }).eq("id", id).select("goal_id").maybeSingle());
+  if (entry?.goal_id) await syncGoalCount(supabase, entry.goal_id);
+  revalidateLife();
+}
+
+export async function setEntryMonth(id: string, month: string | null) {
+  const { supabase } = await authed();
+  await ok(supabase.from("life_counter_entry").update({ month: month ? fmt(month, MONTH, "Month") : null }).eq("id", id));
   revalidateLife();
 }
 
@@ -1152,10 +1118,7 @@ export async function deleteCounterEntry(id: string) {
   const paths = (entry.life_media ?? []).map((m) => m.path);
   if (paths.length) await ok(supabase.storage.from("goal-photos").remove(paths));
   await ok(supabase.from("life_counter_entry").delete().eq("id", id));
-  if (entry.goal_id) {
-    const goal = await ok(supabase.from("life_goal").select("count_current").eq("id", entry.goal_id).maybeSingle());
-    if (goal) await ok(supabase.from("life_goal").update({ count_current: Math.max(0, goal.count_current - 1) }).eq("id", entry.goal_id));
-  }
+  if (entry.goal_id) await syncGoalCount(supabase, entry.goal_id);
   revalidateLife();
 }
 

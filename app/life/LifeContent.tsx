@@ -2,64 +2,97 @@
 
 import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { distinctCountries } from "@/lib/countries";
-import type { LifeCounterEntry, LifeGoal, LifeMedia, LifeStep } from "@/lib/types";
-import { LIFE_CATEGORIES, LIFE_COUNTERS } from "@/lib/life";
+import type { LifeCounterEntry, LifeGoal, LifeMedia } from "@/lib/types";
+import { LIFE_CATEGORIES, LIFE_COUNTERS, goalProgress, pickForDay } from "@/lib/life";
+import { CheckItem } from "@/components/CheckItem";
 import {
   addCounterEntry,
   addGoalEntry,
   addLifeGoal,
   deleteCounterEntry,
+  deleteLifeGoal,
   deleteLifeMedia,
   recordLifeMedia,
-  fillCovers,
   saveEntryNotes,
   saveLifeGoal,
-  saveLifeGoalSteps,
-  seedLifeGoals,
-  setLifeCount,
+  setEntryMonth,
   setLifeGoalDone,
   setLifeGoalPhoto,
+  toggleGoalEntry,
 } from "@/app/actions";
 
 type Goal = LifeGoal & { photo_url?: string };
 type Media = LifeMedia & { url?: string };
 type Patch = Partial<Goal> & { id: string };
-type Filter = "all" | "active" | "someday" | "done";
 
 // The map carries ~750 KB of country shapes, so it only loads when Countries is opened.
 const CountriesMap = dynamic(() => import("./CountriesMap"), { ssr: false, loading: () => <p className="life-none" style={{ padding: 24 }}>Unrolling the map…</p> });
 
 const longDate = (d: string) =>
   new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+// "2027-03" → "Mar 2027"
+const monthLabel = (m: string, long = false) =>
+  new Date(`${m}-15T12:00:00Z`).toLocaleDateString("en-US", long ? { month: "long", timeZone: "UTC" } : { month: "short", year: "numeric", timeZone: "UTC" });
+// This month and the 13 after it: enough to plan a whole year from any point in it.
+function monthOptions(today: string): string[] {
+  const y = Number(today.slice(0, 4)), m = Number(today.slice(5, 7)) - 1;
+  return Array.from({ length: 14 }, (_, i) => `${y + Math.floor((m + i) / 12)}-${String(((m + i) % 12) + 1).padStart(2, "0")}`);
+}
+// A goal's list in plan order: by month, unplanned last, then the order they were added.
+const inPlanOrder = (a: LifeCounterEntry, b: LifeCounterEntry) =>
+  (a.month ?? "9").localeCompare(b.month ?? "9") || a.created_at.localeCompare(b.created_at);
 
-// My photo wins, then the stock cover; with neither, CSS paints the category gradient.
-function coverStyle(g: Goal): React.CSSProperties | undefined {
-  const img = g.photo_url ?? g.cover_url;
-  return img ? { backgroundImage: `url(${JSON.stringify(img)})` } : undefined;
+const Chevron = ({ open }: { open: boolean }) => (
+  <svg className={`cat-chev${open ? " open" : ""}`} viewBox="0 0 14 14" width="14" height="14" aria-hidden>
+    <path d="M5 2l5 5-5 5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
+// Browser → goal-photos bucket → a life_media row. Returns what was stored.
+async function uploadMedia(owner: "entry" | "goal", ownerId: string, file: File) {
+  const supabase = createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error("not signed in");
+  const kind = file.type.startsWith("video/") ? "video" : file.type.startsWith("image/") ? "image" : null;
+  if (!kind) throw new Error("not a photo or video");
+  // Storage keys reject spaces and accents; phone filenames are full of them.
+  const path = `${user.id}/${ownerId}/${Date.now()}-${file.name.replace(/[^\w.-]+/g, "_")}`;
+  const { error } = await supabase.storage.from("goal-photos").upload(path, file, { contentType: file.type });
+  if (error) throw error;
+  try {
+    await recordLifeMedia(owner, ownerId, path, kind);
+  } catch (err) {
+    // No row means nothing would ever list or delete the object.
+    await supabase.storage.from("goal-photos").remove([path]);
+    throw err;
+  }
+  return { path, kind };
 }
 
 export function LifeContent({
   goals: serverGoals,
   entries,
   media,
-  canFetchCovers,
+  monthPhotoUrl,
   todayStr: today,
   openGoalId,
 }: {
   goals: Goal[];
   entries: LifeCounterEntry[];
   media: Media[];
-  canFetchCovers: boolean;
+  monthPhotoUrl?: string; // one of this month's photos (uploaded on /goals), changing on the hour
   todayStr: string;
   openGoalId?: string; // from /life?goal=<slug>: that goal's dialog opens on arrival
 }) {
   const [isPending, startTransition] = useTransition();
   const [goals, patch] = useOptimistic(serverGoals, (list, p: Patch) => list.map((g) => (g.id === p.id ? { ...g, ...p } : g)));
-  const [filter, setFilter] = useState<Filter>("all");
   const [openId, setOpenId] = useState<string | null>(openGoalId ?? null);
   const [openCounter, setOpenCounter] = useState<string | null>(null);
+  const [openCats, setOpenCats] = useState<string[]>([]);
+  const [tidy, setTidy] = useState(false);
   const [showAdd, setShowAdd] = useState(false);
   const [albumId, setAlbumId] = useState<string | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -88,11 +121,11 @@ export function LifeContent({
       startTransition(async () => { await deleteCounterEntry(e.id); });
     }
   };
-
-  const open = goals.find((g) => g.id === openId);
-  const shown = goals.filter((g) => filter === "all" || g.status === filter);
-  const people = goals.filter((g) => g.category === "People");
-  const lockedBy = (g: Goal) => g.requires.flatMap((slug) => goals.filter((x) => x.slug === slug && x.status !== "done"));
+  const removeGoal = (g: Goal) => {
+    if (!confirm(`Delete "${g.title}" with its list, photos and videos? This can't be undone.`)) return;
+    dialog.current?.close();
+    startTransition(async () => { await deleteLifeGoal(g.id); });
+  };
 
   // Optimistic patch + server write in one transition, so a failure reaches app/error.tsx.
   function update(p: Patch, write: () => Promise<void>) {
@@ -101,27 +134,103 @@ export function LifeContent({
       await write();
     });
   }
+  const setOnToday = (g: Goal, active: boolean) => update({ id: g.id, active }, () => saveLifeGoal(g.id, { active }));
 
-  if (serverGoals.length === 0) {
-    return (
-      <div className="life life-empty">
-        <h1 className="life-title">The life list</h1>
-        <p>Thirty-six things worth a lifetime, waiting to be hung on the wall.</p>
-        <button type="button" className="btn primary" disabled={isPending} onClick={() => startTransition(async () => { await seedLifeGoals(); })}>
-          {isPending ? "hanging the frames…" : "Start my life list"}
-        </button>
-      </div>
-    );
-  }
-
+  const open = goals.find((g) => g.id === openId);
   const counter = LIFE_COUNTERS.find((c) => c.key === openCounter);
-  const missingCovers = goals.some((g) => !g.cover_url && !g.photo_path && g.image_query);
+  const month = today.slice(0, 7);
+  const yearGoals = goals.filter((g) => g.active);
+  const thisMonth = entries.filter((e) => e.goal_id && e.month === month).sort(inPlanOrder);
+  // A different photo from the goal's vision board each day; the cover until there is a board.
+  const tileImage = (g: Goal) =>
+    pickForDay(media.filter((m) => m.goal_id === g.id && m.kind === "image" && m.url), today)?.url ?? g.photo_url ?? g.cover_url ?? undefined;
 
   return (
-    <div className="life">
-      <h1 className="life-title">The life list</h1>
+    <div className="life goals-page">
+      <div className="life-head">
+        <h1 className="life-title">Goals</h1>
+        <div style={{ display: "flex", gap: 8 }}>
+          {goals.length > 0 && <button type="button" className="btn" aria-pressed={tidy} onClick={() => { setTidy(!tidy); if (!tidy) setOpenCats([...LIFE_CATEGORIES]); }}>{tidy ? "Done tidying" : "Tidy"}</button>}
+          <button type="button" className="btn primary" onClick={() => setShowAdd((v) => !v)}>{showAdd ? "Cancel" : "Add goal"}</button>
+        </div>
+      </div>
 
-      {/* ── Counters ── */}
+      {showAdd && (
+        <form
+          className="add-panel d-form-row"
+          style={{ alignItems: "flex-end" }}
+          onSubmit={(ev) => {
+            ev.preventDefault();
+            const f = new FormData(ev.currentTarget);
+            const title = String(f.get("title") ?? "").trim();
+            if (!title) return;
+            setShowAdd(false);
+            startTransition(async () => { await addLifeGoal(title, String(f.get("category")), f.get("active") === "on"); });
+          }}
+        >
+          <div className="d-field" style={{ flex: 2 }}>
+            <label htmlFor="new-goal-title">New goal</label>
+            <input id="new-goal-title" name="title" maxLength={200} required autoFocus />
+          </div>
+          <div className="d-field">
+            <label htmlFor="new-goal-cat">Category</label>
+            <select id="new-goal-cat" name="category">{LIFE_CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select>
+          </div>
+          <label className="gd-check"><input type="checkbox" name="active" defaultChecked /> This year, on Today</label>
+          <button type="submit" className="btn primary">Add</button>
+        </form>
+      )}
+
+      {/* ── This month: the photo and what each goal asks for this month ── */}
+      <section className="month-focus-card area-life">
+        <header className="area-head">
+          <span className="area-name">This month</span>
+          <Link href="/goals" className="area-count">Month photos</Link>
+        </header>
+        <div className="month-body">
+          <div className={`month-photo${monthPhotoUrl ? "" : " bare"}`}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- signed, short-lived storage URL */}
+            {monthPhotoUrl && <img src={monthPhotoUrl} alt="" />}
+            <div className="month-cap">
+              <div className="month-kicker">{month.slice(0, 4)}</div>
+              <div className="month-focus">{monthLabel(month, true)}</div>
+            </div>
+          </div>
+          <div className="month-list">
+            {thisMonth.length === 0 && <p className="area-empty">Nothing planned for {monthLabel(month, true)} yet. Open a goal and give one of its items this month.</p>}
+            {thisMonth.map((e) => (
+              <CheckItem key={e.id} area="life" title={e.name} meta={goals.find((g) => g.id === e.goal_id)?.title} done={e.done} act={{ kind: "entry", id: e.id }} />
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ── This year: the goals shown on Today ── */}
+      <section className="year-card" style={{ marginTop: 0 }}>
+        <header className="area-head">
+          <span className="area-name">This year</span>
+          <span className="area-count">{yearGoals.length} {yearGoals.length === 1 ? "goal" : "goals"} on Today</span>
+        </header>
+        {yearGoals.length === 0 && <p className="area-empty">No goals on Today yet. Add one, or open a goal and turn on “On Today”.</p>}
+        <div className="year-grid">
+          {yearGoals.map((g) => {
+            const img = tileImage(g);
+            const p = goalProgress(g, today);
+            return (
+              <button key={g.id} type="button" className="year-tile" data-cat={g.category} style={img ? { backgroundImage: `url(${JSON.stringify(img)})` } : undefined} onClick={() => setOpenId(g.id)}>
+                <span className="year-cap">
+                  <span className="year-title">{g.title}</span>
+                  {p && <span className={`year-track${g.status === "done" ? " done" : ""}`}>{p.label}</span>}
+                  {p?.pct != null && <span className="year-bar"><i style={{ width: `${p.pct}%` }} /></span>}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* ── Life list: the counters, then every goal by category ── */}
+      <h2 className="goals-h2">Life list</h2>
       <div className="life-counters">
         {LIFE_COUNTERS.map((c) => (
           <button
@@ -173,112 +282,40 @@ export function LifeContent({
         </div>
       )}
 
-      {/* ── People: pinned above the wall so they never sink ── */}
-      {people.length > 0 && (
-        <>
-          <h2 className="life-cat">The people</h2>
-          <div className="life-people">
-            {people.map((g) => (
-              <div key={g.id} className="life-person">
-                <button type="button" className="life-person-title" onClick={() => setOpenId(g.id)}>
-                  <span aria-hidden>{g.emoji}</span> {g.title}
-                </button>
-                <textarea
-                  key={g.notes ?? ""}
-                  defaultValue={g.notes ?? ""}
-                  placeholder="Where would they go?"
-                  aria-label={`${g.title}: where would they go?`}
-                  maxLength={5000}
-                  rows={2}
-                  onBlur={(e) => {
-                    const notes = e.target.value;
-                    if (notes !== (g.notes ?? "")) update({ id: g.id, notes }, () => saveLifeGoal(g.id, { notes }));
-                  }}
-                />
-              </div>
-            ))}
-          </div>
-        </>
-      )}
-
-      {/* ── The wall ── */}
-      <div className="detail-top-row" style={{ marginTop: 36 }}>
-        <div className="d-tabs">
-          {(["all", "active", "someday", "done"] as Filter[]).map((f) => (
-            <button key={f} type="button" className={`d-tab${filter === f ? " active" : ""}`} aria-pressed={filter === f} onClick={() => setFilter(f)}>
-              {f}
-              <span style={{ opacity: 0.45, marginLeft: 4 }}>({f === "all" ? goals.length : goals.filter((g) => g.status === f).length})</span>
-            </button>
-          ))}
-        </div>
-        <div style={{ display: "flex", gap: 8 }}>
-          {canFetchCovers && missingCovers && (
-            <button type="button" className="d-btn" disabled={isPending} onClick={() => startTransition(async () => { await fillCovers(); })}>
-              {isPending ? "fetching…" : "fetch covers"}
-            </button>
-          )}
-          <button type="button" className="d-btn" onClick={() => setShowAdd((v) => !v)}>{showAdd ? "✕ cancel" : "+ add goal"}</button>
-        </div>
-      </div>
-
-      {showAdd && (
-        <form
-          className="add-panel d-form-row"
-          style={{ alignItems: "flex-end" }}
-          onSubmit={(ev) => {
-            ev.preventDefault();
-            const f = new FormData(ev.currentTarget);
-            const title = String(f.get("title") ?? "").trim();
-            if (!title) return;
-            setShowAdd(false);
-            startTransition(async () => { await addLifeGoal(title, String(f.get("category"))); });
-          }}
-        >
-          <div className="d-field" style={{ flex: 2 }}>
-            <label htmlFor="new-goal-title">new goal</label>
-            <input id="new-goal-title" name="title" maxLength={200} required autoFocus />
-          </div>
-          <div className="d-field">
-            <label htmlFor="new-goal-cat">category</label>
-            <select id="new-goal-cat" name="category">{LIFE_CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select>
-          </div>
-          <button type="submit" className="btn primary">add</button>
-        </form>
-      )}
-
-      {shown.length === 0 && <p className="life-none">Nothing here yet.</p>}
-      {LIFE_CATEGORIES.map((cat) => {
-        const list = shown.filter((g) => g.category === cat);
-        if (!list.length) return null;
-        return (
-          <section key={cat}>
-            <h2 className="life-cat">{cat}</h2>
-            <div className="life-wall">
-              {list.map((g) => {
-                const locked = lockedBy(g);
-                const move = g.next_move ?? g.first_move;
-                return (
-                  <button key={g.id} type="button" className={`goal-card${g.status === "done" ? " done" : ""}${g.photo_url ? " own" : ""}`} data-cat={g.category} onClick={() => setOpenId(g.id)}>
-                    <span className="g-cover" style={coverStyle(g)} />
-                    <span className="g-body">
-                      <span className="g-emoji" aria-hidden>{g.emoji}</span>
-                      <span className="g-title">{g.title}</span>
-                      {g.status === "done" ? (
-                        <span className="g-caption">{g.completed_on ? longDate(g.completed_on) : "done"}</span>
-                      ) : (
-                        <>
-                          {locked.length > 0 && <span className="g-lock">unlocks after: {locked.map((x) => x.title).join(", ")}</span>}
-                          {move && <span className="g-move">{move}</span>}
-                        </>
-                      )}
-                    </span>
-                  </button>
-                );
-              })}
+      {goals.length === 0 && <p className="life-none">No goals yet. Add the first one.</p>}
+      <div className="cat-list">
+        {LIFE_CATEGORIES.map((cat) => {
+          const list = goals.filter((g) => g.category === cat);
+          if (!list.length) return null;
+          const isOpen = openCats.includes(cat);
+          return (
+            <div key={cat} className="cat-row">
+              <button type="button" className="cat-head" aria-expanded={isOpen} onClick={() => setOpenCats(isOpen ? openCats.filter((c) => c !== cat) : [...openCats, cat])}>
+                <Chevron open={isOpen} />
+                <span className="cat-name">{cat}</span>
+                <span className="cat-count">{list.length} {list.length === 1 ? "goal" : "goals"}</span>
+              </button>
+              {isOpen && (
+                <div className="cat-goals">
+                  {list.map((g) => tidy ? (
+                    <div key={g.id} className="goal-pill">
+                      <span>{g.title}</span>
+                      <button type="button" className={`d-btn${g.active ? " on" : ""}`} aria-pressed={g.active} disabled={isPending} onClick={() => setOnToday(g, !g.active)}>{g.active ? "on Today" : "put on Today"}</button>
+                      <button type="button" className="d-btn danger" disabled={isPending} onClick={() => removeGoal(g)}>delete</button>
+                    </div>
+                  ) : (
+                    <button key={g.id} type="button" className={`goal-pill${g.status === "done" ? " done" : ""}`} onClick={() => setOpenId(g.id)}>
+                      <span className={`goal-dot${g.active ? " on" : ""}`} aria-hidden />
+                      {g.title}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
-          </section>
-        );
-      })}
+          );
+        })}
+      </div>
+      {goals.length > 0 && <p className="goals-hint">A green dot means the goal is on Today.</p>}
 
       <dialog
         ref={dialog}
@@ -291,16 +328,17 @@ export function LifeContent({
           <GoalDetail
             key={open.id}
             goal={open}
-            locked={lockedBy(open)}
             today={today}
             update={update}
             close={() => dialog.current?.close()}
-            entries={entries.filter((e) => e.goal_id === open.id)}
+            entries={entries.filter((e) => e.goal_id === open.id).sort(inPlanOrder)}
             media={media}
             busy={isPending}
             openAlbum={setAlbumId}
             removeEntry={removeEntry}
-            addEntry={(name, date) => startTransition(async () => { await addGoalEntry(open.id, name, date); })}
+            remove={() => removeGoal(open)}
+            setOnToday={(on) => setOnToday(open, on)}
+            run={(fn) => startTransition(fn)}
           />
         )}
       </dialog>
@@ -332,8 +370,9 @@ export function LifeContent({
             key={albumId}
             owner={albumGoal ? "goal" : "entry"}
             ownerId={albumId}
-            title={albumGoal ? `${albumGoal.emoji} ${albumGoal.title}` : albumEntry!.name}
-            kicker={albumGoal ? "album" : albumEntry!.happened_on ? longDate(albumEntry!.happened_on) : "album"}
+            title={albumGoal ? albumGoal.title : albumEntry!.name}
+            kicker={albumGoal ? "vision board" : albumEntry!.goal_id ? "proof" : albumEntry!.happened_on ? longDate(albumEntry!.happened_on) : "album"}
+            empty={albumGoal ? "Nothing here yet. Add the photos that make you want this. One of them shows on the goal each day." : albumEntry!.goal_id ? "Nothing here yet. Add the video or photo that proves you did it." : "Nothing here yet. Add the photos and videos that prove it happened."}
             media={media.filter((m) => m.entry_id === albumId || m.goal_id === albumId)}
             coverPath={albumGoal?.photo_path}
             makeCover={albumGoal && ((m) => update({ id: albumGoal.id, photo_path: m.path, photo_url: m.url }, () => setLifeGoalPhoto(albumGoal.id, m.path)))}
@@ -348,7 +387,13 @@ export function LifeContent({
   );
 }
 
-// One line in a counter or a goal's list. The name opens its album.
+// My photo wins, then the stock cover; with neither, CSS paints the category colour.
+function coverStyle(g: Goal): React.CSSProperties | undefined {
+  const img = g.photo_url ?? g.cover_url;
+  return img ? { backgroundImage: `url(${JSON.stringify(img)})` } : undefined;
+}
+
+// One line in a counter. The name opens its album.
 function EntryRow({ entry: e, media, disabled, open, remove }: { entry: LifeCounterEntry; media: Media[]; disabled: boolean; open: () => void; remove: () => void }) {
   const n = media.filter((m) => m.entry_id === e.id).length;
   return (
@@ -372,6 +417,7 @@ function Album({
   media,
   coverPath,
   makeCover,
+  empty,
   notes,
   saveNotes,
   close,
@@ -384,6 +430,7 @@ function Album({
   media: Media[];
   coverPath?: string | null; // goals only: which image is on the card
   makeCover?: (m: Media) => void;
+  empty: string; // what the album is for, shown while it has nothing
   notes?: string; // entries only: the recipe, the review
   saveNotes?: (notes: string) => void;
   close: () => void;
@@ -406,25 +453,10 @@ function Album({
     if (!files.length || progress) return;
     setErrors([]);
     const failed: string[] = [];
-    const supabase = createClient();
-    const { data: { user } } = await supabase.auth.getUser();
     for (const [i, file] of files.entries()) {
       setProgress(`uploading ${i + 1} of ${files.length}…`);
       try {
-        if (!user) throw new Error("not signed in");
-        const kind = file.type.startsWith("video/") ? "video" : file.type.startsWith("image/") ? "image" : null;
-        if (!kind) throw new Error("not a photo or video");
-        // Storage keys reject spaces and accents; phone filenames are full of them.
-        const path = `${user.id}/${ownerId}/${Date.now()}-${file.name.replace(/[^\w.-]+/g, "_")}`;
-        const { error } = await supabase.storage.from("goal-photos").upload(path, file, { contentType: file.type });
-        if (error) throw error;
-        try {
-          await recordLifeMedia(owner, ownerId, path, kind);
-        } catch (err) {
-          // No row means nothing would ever list or delete the object.
-          await supabase.storage.from("goal-photos").remove([path]);
-          throw err;
-        }
+        await uploadMedia(owner, ownerId, file);
       } catch (err) {
         failed.push(`${file.name}: ${err instanceof Error ? err.message : "upload failed"}`);
       }
@@ -458,7 +490,7 @@ function Album({
         </div>
         {errors.map((msg) => <p key={msg} className="gd-error" role="alert">{msg}</p>)}
         {media.length === 0 ? (
-          <p className="life-none" style={{ marginTop: 0 }}>Nothing here yet. Add the photos and videos that prove it happened.</p>
+          <p className="life-none" style={{ marginTop: 0 }}>{empty}</p>
         ) : (
           <div className="album-grid">
             {media.map((m) => (
@@ -499,7 +531,6 @@ function Album({
 
 function GoalDetail({
   goal: g,
-  locked,
   today,
   update,
   close,
@@ -508,213 +539,133 @@ function GoalDetail({
   busy,
   openAlbum,
   removeEntry,
-  addEntry,
+  remove,
+  setOnToday,
+  run,
 }: {
   goal: Goal;
-  locked: Goal[];
   today: string;
   update: (p: Patch, write: () => Promise<void>) => void;
   close: () => void;
-  entries: LifeCounterEntry[]; // this goal's named items (songs, dishes)
+  entries: LifeCounterEntry[]; // this goal's list (songs, dishes, milestones), in plan order
   media: Media[];
   busy: boolean;
-  openAlbum: (entryId: string) => void;
+  openAlbum: (id: string) => void; // an item's proof, or this goal's vision board
   removeEntry: (e: LifeCounterEntry) => void;
-  addEntry: (name: string, date: string | null) => void;
+  remove: () => void;
+  setOnToday: (on: boolean) => void;
+  run: (fn: () => Promise<void>) => void;
 }) {
-  const [newStep, setNewStep] = useState("");
-  const albumCount = media.filter((m) => m.goal_id === g.id).length;
+  const [coverError, setCoverError] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const coverInput = useRef<HTMLInputElement>(null);
+  const board = media.filter((m) => m.goal_id === g.id && m.kind === "image");
   const done = g.status === "done";
-  const hasSteps = g.steps.length > 0 || g.type === "ladder" || g.type === "countdown";
+  const months = monthOptions(today);
+  const doneCount = entries.filter((e) => e.done).length;
 
-  const saveSteps = (steps: LifeStep[]) => update({ id: g.id, steps }, () => saveLifeGoalSteps(g.id, steps));
-  const setCount = (n: number) => update({ id: g.id, count_current: n }, () => setLifeCount(g.id, n));
-
-  function save(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const f = new FormData(e.currentTarget);
-    const text = (k: string) => String(f.get(k) ?? "");
-    const int = (k: string) => (text(k).trim() === "" ? null : Number(text(k)));
-    const title = text("title").trim();
-    if (!title) return;
-    const fields = {
-      title,
-      emoji: text("emoji").trim(),
-      category: text("category") as Goal["category"],
-      active: f.get("active") === "on",
-      why: text("why"),
-      first_move: text("first_move"),
-      next_move: text("next_move"),
-      target_date: text("target_date") || null,
-      notes: text("notes"),
-      ...(g.type === "count" ? { season_target: int("season_target"), lifetime_target: int("lifetime_target") } : {}),
-    };
-    // Only send the cover when it changed: saving it clears the photographer credit.
-    const cover = text("cover_url").trim() || null;
-    const write = cover === g.cover_url ? fields : { ...fields, cover_url: cover };
-    update({ id: g.id, ...write }, () => saveLifeGoal(g.id, write));
+  // A new cover is one more photo on the vision board, marked as the cover.
+  async function changeCover(file?: File) {
+    if (!file) return;
+    setCoverError(null);
+    setUploading(true);
+    try {
+      if (!file.type.startsWith("image/")) throw new Error("The cover has to be a photo");
+      const { path } = await uploadMedia("goal", g.id, file);
+      await setLifeGoalPhoto(g.id, path);
+    } catch (err) {
+      setCoverError(err instanceof Error ? err.message : "upload failed");
+    }
+    setUploading(false);
   }
 
   return (
     <div className="gd">
-      <div className={`gd-hero goal-card${done ? " done" : ""}${g.photo_url ? " own" : ""}`} data-cat={g.category}>
+      <div className={`gd-hero goal-card own${done ? " done" : ""}`} data-cat={g.category}>
         <span className="g-cover" style={coverStyle(g)} />
         <span className="g-body">
-          <span className="g-emoji" aria-hidden>{g.emoji}</span>
-          <span className="g-title">{g.title}</span>
+          <input
+            className="g-title gd-title"
+            aria-label="Goal title"
+            defaultValue={g.title}
+            maxLength={200}
+            onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
+            onBlur={(e) => {
+              const title = e.target.value.trim();
+              if (!title) e.target.value = g.title;
+              else if (title !== g.title) update({ id: g.id, title }, () => saveLifeGoal(g.id, { title }));
+            }}
+          />
           {done && <span className="g-caption">{g.completed_on ? longDate(g.completed_on) : "done"}</span>}
-          {!done && locked.length > 0 && <span className="g-lock">unlocks after: {locked.map((x) => x.title).join(", ")}</span>}
         </span>
+        <button type="button" className="album-cover gd-cover-btn" disabled={uploading} onClick={() => coverInput.current?.click()}>{uploading ? "uploading…" : "change cover"}</button>
+        <input ref={coverInput} type="file" accept="image/*" hidden onChange={(e) => { changeCover(e.target.files?.[0]); e.target.value = ""; }} />
         <button type="button" className="gd-close" aria-label="Close" onClick={close}>✕</button>
       </div>
 
       <div className="gd-body">
+        {coverError && <p className="gd-error" role="alert">{coverError}</p>}
         <div className="gd-actions">
-          <button type="button" className="btn primary" onClick={() => openAlbum(g.id)}>
-            {albumCount ? `photos & videos · ${albumCount}` : "add photos & videos"}
-          </button>
+          <button type="button" className={`btn${g.active ? " on" : ""}`} aria-pressed={g.active} onClick={() => setOnToday(!g.active)}>{g.active ? "On Today ✓" : "Put on Today"}</button>
           {done ? (
-            <button type="button" className="d-btn" onClick={() => update({ id: g.id, status: g.active ? "active" : "someday", completed_on: null }, () => setLifeGoalDone(g.id, false))}>
-              undo done
-            </button>
+            <button type="button" className="btn" onClick={() => update({ id: g.id, status: g.active ? "active" : "someday", completed_on: null }, () => setLifeGoalDone(g.id, false))}>Undo done</button>
           ) : (
-            <button type="button" className="btn" onClick={() => update({ id: g.id, status: "done", completed_on: today }, () => setLifeGoalDone(g.id, true))}>
-              mark done
-            </button>
+            <button type="button" className="btn" onClick={() => update({ id: g.id, status: "done", completed_on: today }, () => setLifeGoalDone(g.id, true))}>Mark done</button>
           )}
         </div>
 
-        {g.type === "count" && (
-          <div className="gd-count">
-            <button type="button" className="d-btn" aria-label="One fewer" disabled={g.count_current <= 0} onClick={() => setCount(g.count_current - 1)}>−</button>
-            <span className="ty-big">{g.count_current}</span>
-            <button type="button" className="d-btn" aria-label="One more" onClick={() => setCount(g.count_current + 1)}>+</button>
-            <span className="ty-sub">
-              {g.season_target != null && <>{g.count_current} / {g.season_target} this season</>}
-              {g.season_target != null && g.lifetime_target != null && " · "}
-              {g.lifetime_target != null && <>{g.count_current} / {g.lifetime_target} lifetime</>}
-            </span>
-          </div>
-        )}
-
-        {g.type === "count" && (
-          <div className="gd-steps">
-            <div className="life-kicker">the list · open one to add the proof</div>
-            {entries.map((e) => (
-              <EntryRow key={e.id} entry={e} media={media} disabled={busy} open={() => openAlbum(e.id)} remove={() => removeEntry(e)} />
+        <div>
+          <div className="gd-sec"><h3>Vision board</h3><span>A different photo shows on the goal each day</span></div>
+          <div className="vision-strip">
+            {board.slice(0, 7).map((m) => (
+              // eslint-disable-next-line @next/next/no-img-element -- signed, short-lived storage URL
+              <button key={m.id} type="button" aria-label="Open the vision board" onClick={() => openAlbum(g.id)}><img src={m.url} alt="" loading="lazy" /></button>
             ))}
-            <form
-              className="quick-add-row"
-              onSubmit={(ev) => {
-                ev.preventDefault();
-                const form = ev.currentTarget;
-                const name = String(new FormData(form).get("name") ?? "").trim();
-                if (!name) return;
-                addEntry(name, today);
-                form.reset();
-              }}
-            >
-              <input className="quick-add-input" name="name" placeholder="Add one by name (counts as +1)…" aria-label="Add a named item" maxLength={200} required />
-              <button type="submit" className="d-btn" disabled={busy}>add</button>
-            </form>
+            <button type="button" className="vision-add" aria-label="Add photos to the vision board" onClick={() => openAlbum(g.id)}>+</button>
           </div>
-        )}
+        </div>
 
-        {hasSteps && (
-          <div className="gd-steps">
-            <div className="life-kicker">the ladder</div>
-            {g.steps.map((s, i) => (
-              <div key={i} className="gd-step">
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={s.done}
-                    onChange={() => saveSteps(g.steps.map((x, j) => (j === i ? (x.done ? { label: x.label, done: false } : { ...x, done: true, doneDate: today }) : x)))}
-                  />
-                  <span className={s.done ? "struck" : ""}>{s.label}</span>
-                </label>
-                {s.done && s.doneDate && <span className="life-entry-date">{longDate(s.doneDate)}</span>}
-                <button type="button" className="d-btn danger" aria-label={`Remove step: ${s.label}`} onClick={() => { if (confirm(`Remove "${s.label}"?`)) saveSteps(g.steps.filter((_, j) => j !== i)); }}>✕</button>
+        <div>
+          <div className="gd-sec"><h3>The list</h3><span>{entries.length ? `${doneCount} of ${entries.length}` : "Songs, dishes, milestones"}</span></div>
+          {entries.map((e) => {
+            const n = media.filter((m) => m.entry_id === e.id).length;
+            return (
+              <div key={e.id} className={`item-row${e.done ? " done" : ""}`}>
+                <input type="checkbox" aria-label={`${e.name} done`} checked={e.done} disabled={busy} onChange={() => run(() => toggleGoalEntry(e.id, !e.done))} />
+                <select aria-label={`Month for ${e.name}`} value={e.month ?? ""} disabled={busy} onChange={(ev) => { const m = ev.target.value || null; run(() => setEntryMonth(e.id, m)); }}>
+                  <option value="">No month</option>
+                  {/* A month already past the 14 offered still has to show as itself. */}
+                  {(e.month && !months.includes(e.month) ? [e.month, ...months] : months).map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}
+                </select>
+                <span className="item-name">{e.name}</span>
+                <button type="button" className={`d-btn${n ? " on" : ""}`} onClick={() => openAlbum(e.id)}>{n ? `proof · ${n}` : "add proof"}</button>
+                <button type="button" className="d-btn danger" aria-label={`Remove ${e.name}`} disabled={busy} onClick={() => removeEntry(e)}>✕</button>
               </div>
-            ))}
-            <form
-              className="quick-add-row"
-              onSubmit={(e) => {
-                e.preventDefault();
-                const label = newStep.trim();
-                if (!label) return;
-                setNewStep("");
-                saveSteps([...g.steps, { label, done: false }]);
-              }}
-            >
-              <input className="quick-add-input" value={newStep} onChange={(e) => setNewStep(e.target.value)} placeholder="Add a step…" aria-label="Add a step" maxLength={200} />
-              <button type="submit" className="d-btn" disabled={!newStep.trim()}>add</button>
-            </form>
-          </div>
-        )}
+            );
+          })}
+          <form
+            className="quick-add-row"
+            onSubmit={(ev) => {
+              ev.preventDefault();
+              const form = ev.currentTarget;
+              const f = new FormData(form);
+              const name = String(f.get("name") ?? "").trim();
+              if (!name) return;
+              const m = String(f.get("month") ?? "") || null;
+              run(async () => { await addGoalEntry(g.id, name, m); });
+              form.reset();
+            }}
+          >
+            <input className="quick-add-input" name="name" placeholder="Add a song, a dish, a milestone…" aria-label="Add to the list" maxLength={200} required />
+            <select name="month" aria-label="Month" className="item-month">
+              <option value="">No month</option>
+              {months.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}
+            </select>
+            <button type="submit" className="d-btn" disabled={busy}>add</button>
+          </form>
+        </div>
 
-        <form onSubmit={save}>
-          <div className="d-form-row">
-            <div className="d-field" style={{ flex: "0 0 64px", minWidth: 64 }}>
-              <label htmlFor="gd-emoji">icon</label>
-              <input id="gd-emoji" name="emoji" defaultValue={g.emoji} maxLength={16} />
-            </div>
-            <div className="d-field" style={{ flex: 3 }}>
-              <label htmlFor="gd-title">title</label>
-              <input id="gd-title" name="title" defaultValue={g.title} maxLength={200} required />
-            </div>
-          </div>
-          <div className="d-field" style={{ marginBottom: 12 }}>
-            <label htmlFor="gd-why">why it matters</label>
-            <textarea id="gd-why" name="why" defaultValue={g.why ?? ""} maxLength={2000} />
-          </div>
-          <div className="d-form-row">
-            <div className="d-field">
-              <label htmlFor="gd-first">first move</label>
-              <input id="gd-first" name="first_move" defaultValue={g.first_move ?? ""} maxLength={500} />
-            </div>
-            <div className="d-field">
-              <label htmlFor="gd-next">next move</label>
-              <input id="gd-next" name="next_move" defaultValue={g.next_move ?? ""} maxLength={500} />
-            </div>
-          </div>
-          <div className="d-form-row">
-            <div className="d-field">
-              <label htmlFor="gd-cat">category</label>
-              <select id="gd-cat" name="category" defaultValue={g.category}>{LIFE_CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select>
-            </div>
-            <div className="d-field">
-              <label htmlFor="gd-date">target date</label>
-              <input id="gd-date" name="target_date" type="date" defaultValue={g.target_date ?? ""} />
-            </div>
-          </div>
-          {g.type === "count" && (
-            <div className="d-form-row">
-              <div className="d-field">
-                <label htmlFor="gd-season">season target</label>
-                <input id="gd-season" name="season_target" type="number" min={0} defaultValue={g.season_target ?? ""} />
-              </div>
-              <div className="d-field">
-                <label htmlFor="gd-life">lifetime target</label>
-                <input id="gd-life" name="lifetime_target" type="number" min={0} defaultValue={g.lifetime_target ?? ""} />
-              </div>
-            </div>
-          )}
-          <div className="d-field" style={{ marginBottom: 12 }}>
-            <label htmlFor="gd-notes">{g.category === "People" ? "where would they go?" : "notes"}</label>
-            <textarea id="gd-notes" name="notes" defaultValue={g.notes ?? ""} maxLength={5000} />
-          </div>
-          <div className="d-field" style={{ marginBottom: 12 }}>
-            <label htmlFor="gd-cover">cover image url{g.cover_credit ? ` · photo: ${g.cover_credit}` : ""}</label>
-            <input id="gd-cover" name="cover_url" type="url" defaultValue={g.cover_url ?? ""} placeholder="https://…" maxLength={2000} />
-          </div>
-          <div className="d-form-actions">
-            <button type="submit" className="btn primary">save</button>
-            <label className="gd-check">
-              <input type="checkbox" name="active" defaultChecked={g.active} /> show on the home page
-            </label>
-          </div>
-        </form>
+        <button type="button" className="d-btn danger" style={{ alignSelf: "flex-start" }} disabled={busy} onClick={remove}>delete goal</button>
       </div>
     </div>
   );

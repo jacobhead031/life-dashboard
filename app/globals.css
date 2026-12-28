@@ -2646,3 +2646,53 @@ a.area-name:hover { color: var(--tint, var(--text)); }
 .year-tile:only-child { grid-column: 1 / -1; grid-row: auto; }
 /* Phones: 170px columns would leave one per row at 390px. */
 @media (max-width: 520px) { .year-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ─── Goals page (/life): month card, year tiles, categories that open ── */
+.goals-page .life-title { font-size: 36px; margin: 0; }
+.goals-page .life-head { margin-bottom: 24px; align-items: center; }
+.goals-page > section, .goals-page > .add-panel { margin-bottom: 24px; }
+.goals-page .btn[aria-pressed="true"], .life-dialog .btn.on { border-color: var(--life); color: var(--life); }
+.goals-h2 { font-size: 18px; font-weight: 600; margin: 16px 0; }
+.goals-hint { font-size: 13px; color: var(--muted); margin-top: 12px; }
+button.year-tile { border: 0; padding: 0; font: inherit; text-align: left; cursor: pointer; transition: filter .15s; }
+button.year-tile:hover { filter: brightness(1.1); }
+.year-cap > span { display: block; }
+span.year-title { display: -webkit-box; }
+.cat-list { border: 1px solid var(--line); border-radius: 14px; background: var(--card); overflow: hidden; }
+.cat-list:empty { display: none; }
+.cat-row + .cat-row { border-top: 1px solid var(--line); }
+.cat-head { width: 100%; min-height: 52px; padding: 0 20px; display: flex; align-items: center; gap: 12px; background: none; border: 0; color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: background-color .15s; }
+.cat-head:hover { background: var(--card-hi); }
+.cat-head:focus-visible, .goal-pill:focus-visible, .vision-strip button:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
+.cat-chev { color: var(--muted); transition: transform .18s; flex-shrink: 0; }
+.cat-chev.open { transform: rotate(90deg); }
+.cat-name { flex: 1; font-size: 15px; font-weight: 500; }
+.cat-count { font-family: var(--font-mono), monospace; font-size: 12px; color: var(--muted); }
+.cat-goals { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 20px 20px 46px; }
+.goal-pill { min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--base); color: var(--text); font: inherit; font-size: 14px; display: flex; align-items: center; gap: 8px; text-align: left; transition: border-color .15s; }
+button.goal-pill { cursor: pointer; }
+button.goal-pill:hover { border-color: var(--muted-2); }
+.goal-pill.done { color: var(--muted); text-decoration: line-through; }
+div.goal-pill { padding-right: 6px; gap: 10px; }
+.goal-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+.goal-dot.on { background: var(--life); }
+/* The opened goal */
+.gd-title { width: 100%; background: none; border: 0; border-bottom: 1px solid transparent; padding: 0; color: inherit; }
+.gd-title:hover, .gd-title:focus { border-bottom-color: rgba(239,230,214,.5); outline: none; }
+.gd-cover-btn { left: auto; right: 12px; bottom: 12px; min-height: 32px; padding: 0 12px; cursor: pointer; z-index: 1; }
+.gd-hero .g-body { padding-right: 130px; }
+.gd-sec { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 8px; }
+.gd-sec h3 { font-size: 15px; font-weight: 600; }
+.gd-sec span { font-size: 13px; color: var(--muted); }
+.vision-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.vision-strip button { aspect-ratio: 1; padding: 0; border: 0; border-radius: 10px; overflow: hidden; background: var(--card-hi); cursor: pointer; }
+.vision-strip img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.vision-strip .vision-add { border: 1px dashed var(--muted-2); background: none; color: var(--muted); font-size: 22px; }
+.vision-strip .vision-add:hover { color: var(--text); border-color: var(--text); }
+.item-row { display: flex; align-items: center; gap: 10px; min-height: 48px; border-bottom: 1px solid var(--line); }
+.item-row input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--life); flex-shrink: 0; }
+.item-row select, .item-month { background: var(--card-hi); border: 1px solid var(--line); border-radius: 8px; color: var(--muted); font-family: var(--font-mono), monospace; font-size: 12px; padding: 6px 4px; }
+.item-name { flex: 1; min-width: 0; font-size: 14.5px; overflow-wrap: anywhere; }
+.item-row.done .item-name { color: var(--muted); text-decoration: line-through; }
+.life-dialog .quick-add-row { margin-top: 12px; }
+@media (prefers-reduced-motion: reduce) { .cat-chev, button.year-tile, .cat-head, .goal-pill { transition: none; } }

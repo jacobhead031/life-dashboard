@@ -272,7 +272,9 @@ export type LifeCounterEntry = {
   counter: "countries" | "continents" | "wonders" | "concerts" | null; // null when it belongs to a goal
   goal_id: string | null; // a named item on a count goal (a song, a dish)
   name: string;
-  happened_on: string | null; // YYYY-MM-DD
+  happened_on: string | null; // YYYY-MM-DD; for a goal's item, the day it was ticked
+  month: string | null; // YYYY-MM a goal's item is planned for
+  done: boolean; // goal items only
   notes: string | null; // the recipe, the review, the story
   created_at: string;
 };

@@ -1,4 +1,4 @@
-import type { LifeGoal, LifeStep } from "./types";
+import type { LifeGoal } from "./types";
 
 // "This season" on the count tiles. Roll it over by editing these three values.
 export const SEASON = { label: "2027 Season", start: "2026-10-01", end: "2027-12-31" };
@@ -18,21 +18,6 @@ export function pickForDay<T>(list: readonly T[], today: string): T | null {
   if (!list.length) return null;
   const day = Math.round(Date.parse(today) / 86_400_000);
   return list[((day % list.length) + list.length) % list.length];
-}
-
-/** Today's move comes from the active, unfinished goals that have a next move set. */
-export function moveGoalForDay<G extends Pick<LifeGoal, "active" | "status" | "next_move">>(goals: G[], today: string): G | null {
-  return pickForDay(goals.filter((g) => g.active && g.status !== "done" && !!g.next_move?.trim()), today);
-}
-
-export function nextStep(steps: LifeStep[]): LifeStep | null {
-  return steps.find((s) => !s.done) ?? null;
-}
-
-/** Ticks the first open step, stamping the day it was done. */
-export function tickNextStep(steps: LifeStep[], today: string): LifeStep[] {
-  const i = steps.findIndex((s) => !s.done);
-  return i < 0 ? steps : steps.map((s, j) => (j === i ? { ...s, done: true, doneDate: today } : s));
 }
 
 /** One item per clock hour, in list order, wrapping; shifted by one each day so the same hour shows a different item tomorrow. The month photo on Today. */
